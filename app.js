@@ -27,11 +27,11 @@ const ofT = (...ts) => ITEMS.filter(i => ts.includes(i.t)).map(i => i.id);
 const PID = () => (ITEMS.find(i => i.t === 'perfil') || {}).id;
 
 /* ===== Servidor ===== */
-async function llamar(accion, d, ms = 60000) {
+async function llamar(accion, d, ms = 60000, sigue = false) {   // sigue: termina aunque la página cambie (al irse a pagar)
   if (!window.SERVIDOR) return { error: 'El portal todavía no está conectado. Escríbanos por WhatsApp al 3096-7362.' };
   const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await (await fetch(window.SERVIDOR, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion, d: Object.assign({ token: S.token }, d) }) })).json();
+    const r = await (await fetch(window.SERVIDOR, { method: 'POST', signal: ctl.signal, keepalive: sigue, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion, d: Object.assign({ token: S.token }, d) }) })).json();
     if (r && r.error === 'SESION') { if (S.logged) { salir(); S.err = 'Su sesión terminó. Ingrese de nuevo.'; render(); } return null; }
     return r;
   } catch (e) { return { error: e && e.name === 'AbortError' ? 'El servidor tardó demasiado. Si estaba pidiendo piezas, revise «Mi baúl» antes de pedir otra vez.' : 'No se pudo conectar. Revise su internet e intente de nuevo.' }; }
@@ -39,7 +39,7 @@ async function llamar(accion, d, ms = 60000) {
 }
 
 /* ===== Estado y reglas ===== */
-const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, dl: null, req: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null, pagoUrl: '', pagado: false, rev: false, retorno: '', rEstado: '' });
+const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, req: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null, pagoUrl: '', pagado: false, rev: false, retorno: '', rEstado: '' });
 const S = INICIO();
 const hoyGT = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatemala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const day = s => Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000);
@@ -55,6 +55,8 @@ const packFalta = () => { if (!PACKS[S.pack]) return []; const c = counts(S.sel)
 const total = () => !S.pack ? loose(S.sel) : S.pack === 'super' ? superPrice() : esVista() ? vistaPrice(S.pack.slice(2)) : PACKS[S.pack].price;
 const nomPack = () => !S.pack ? '' : S.pack === 'super' ? 'Superpack' : esVista() ? 'Vista ' + RED[S.pack.slice(2)] : PACKS[S.pack].n;
 const Q = n => 'Q' + n;
+let TARJETA = true;   // ¿el servidor puede cobrar con tarjeta? Si no, se pide el link como antes
+const ePagar = () => TARJETA ? 'Pagar con tarjeta' : 'Pedir link de pago';
 const say = t => { $('aviso').innerHTML = `<div class="toast">${esc(t)}</div>`; clearTimeout(say.t); say.t = setTimeout(() => { $('aviso').innerHTML = ''; }, 3200); };
 
 /* ===== Memoria del dispositivo: solo la sesión y los contadores del recorrido ===== */
@@ -110,7 +112,7 @@ function vPacks() {
   const lp = loose(ITEMS.map(i => i.id)), c = counts(ITEMS.map(i => i.id));
   const card = (key, n, d, price, old, hay) => `<div class="card ${S.pack === key ? 'on' : ''}"><h3>${n}</h3><div class="d">${d}</div>
     <div class="pr">${Q(price)}${old > price ? `<s>${Q(old)}</s><span class="sv">Ahorra ${Q(old - price)}</span>` : ''}</div>
-    ${hay ? `<button class="btn ${S.pack === key ? 'ghost' : 'gold'}" data-pack="${key}">${S.pack === key ? 'Quitar este pack' : 'Armar este pack'}</button>` : '<p class="note">Por ahora no hay suficientes piezas para este pack.</p>'}</div>`;
+    ${hay && key === 'super' ? `<button class="btn gold" data-todo>${ePagar()}</button>` : hay ? `<button class="btn ${S.pack === key ? 'ghost' : 'gold'}" data-pack="${key}">${S.pack === key ? 'Quitar este pack' : 'Armar este pack'}</button>` : '<p class="note">Por ahora no hay suficientes piezas para este pack.</p>'}</div>`;
   const suelto = p => Object.entries(p.slots).reduce((a, [t, n]) => a + n * PRECIO[t], 0), alcanza = p => Object.entries(p.slots).every(([t, n]) => (c[t] || 0) >= n);
   return `<div class="hello"><h2>Packs</h2><p>Elija un pack y escoja sus piezas favoritas.</p></div><div class="pk">
    ${Object.entries(PACKS).map(([k, p]) => card(k, p.n, p.d, p.price, suelto(p), alcanza(p))).join('')}
@@ -118,18 +120,19 @@ function vPacks() {
 }
 
 /* ===== Mi baúl ===== */
-function vBaul() {
-  const cab = `<div class="hello"><h2>Mi baúl</h2><p>Sus compras en alta calidad.</p></div><div class="aviso"><b>Descargue y guarde sus archivos. A los ${DIAS_BAUL} días se borran de aquí.</b> Los días cuentan desde que paga, aunque la temporada ya haya terminado.</div>`;
+function vBaul(solo) {   // solo: una compra (la pantalla de «Pago confirmado»)
+  const cab = (solo ? '' : '<div class="hello"><h2>Mi baúl</h2><p>Sus compras en alta calidad.</p></div>') + `<div class="aviso"><b>Descargue y guarde sus archivos. A los ${DIAS_BAUL} días se borran de aquí.</b> Los días cuentan desde que paga, aunque la temporada ya haya terminado.</div>`;
   if (!COMPRAS) return cab + '<div class="empty">Cargando…</div>';
-  if (!COMPRAS.length) return cab + '<div class="empty">Todavía no tiene compras. Elija piezas y pida su link de pago.</div>';
-  return cab + COMPRAS.map(c => {
+  const lista = COMPRAS.filter(c => solo ? c.codigo === solo : c.estado !== 'Cancelada');
+  if (!lista.length) return cab + '<div class="empty">Todavía no tiene compras. Toque una pieza y páguela con tarjeta.</div>';
+  return cab + lista.map(c => {
     const viva = c.estado === 'Pagado' && c.quedan >= 0, pronto = viva && c.quedan <= 5;
     const et = viva ? (c.quedan === 0 ? 'Se borra hoy' : c.quedan === 1 ? 'Queda 1 día' : 'Quedan ' + c.quedan + ' días') : c.estado === 'Pagado' ? 'Terminó' : esc(c.estado);
     return `<div class="bau"><div class="h"><b>${esc(c.codigo)} · ${Q(c.total)}</b><span class="q ${pronto ? 'y' : viva ? '' : 'g'}">${et}</span></div>
       <small class="meta">${viva ? `Pagado el ${fmt(c.pago)} · disponible hasta el ${fmt(c.vence)}` : `Pedido el ${fmt(c.fecha)} · ${esc(c.pack)}`}</small>
       ${pronto ? '<div class="msgbox">Quedan pocos días. Descargue sus archivos y guárdelos en su celular o computadora.</div>' : ''}
       ${c.piezas.map(p => { const k = c.codigo + '|' + p.id; return `<div class="li">${foto(p.uri) ? `<img src="${foto(p.uri)}" alt="">` : viva ? '<div class="sin"></div>' : ''}<span>${esc(p.n)}<br><small class="meta">${esc(TIPO[p.t] || '')}</small></span>${viva ? `<button data-bajar="${esc(k)}" ${S.busy ? 'disabled' : ''}>${S.busy === k ? '<span id="avance">Preparando…</span>' : 'Descargar'}</button>` : ''}</div>`; }).join('')}
-      ${c.link ? `<a class="btn gold" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">Pagar ahora</a><button class="btn ghost" data-revc="${esc(c.codigo)}">Ya pagué: revisar</button>` : c.estado === 'Pendiente' ? '<p class="note">PIKAZO le enviará el link de pago por WhatsApp.</p>' : ''}
+      ${c.link ? `<a class="btn gold" data-pagar href="${esc(c.link)}">Pagar con tarjeta</a><button class="btn ghost" data-revc="${esc(c.codigo)}">Ya pagué: revisar</button>` : c.estado === 'Pendiente' ? '<p class="note">PIKAZO le enviará el link de pago por WhatsApp.</p>' : ''}
       ${c.estado === 'Pagado' && !viva ? '<p class="note">Los archivos de esta compra ya se borraron del portal.</p>' : ''}</div>`;
   }).join('');
 }
@@ -140,8 +143,8 @@ const NOVEDADES = [['Mi baúl', 'Todo lo que compra queda guardado 30 días para
 const PASOS = [
   ['.rbar', 'Usted elige la fecha', 'Le mostramos cómo se verá su perfil desde hoy hasta el día que escoja. Puede cambiarla cuando quiera.'],
   ['.tabs', 'Sus redes en un solo lugar', 'Toque Instagram, Facebook, TikTok o WhatsApp para ver cómo quedaría cada una.'],
-  ['.phone .grid [data-open], .phone [data-open]', 'Toque cualquier pieza', 'Se abre en grande. Ahí puede elegirla o pedirla suelta.'],
-  ['.bar .in', 'Pida su link de pago', 'Aquí se suma lo que elige. Al enviarlo, PIKAZO le manda el link por WhatsApp.'],
+  ['.phone .grid [data-open], .phone [data-open]', 'Toque cualquier pieza', 'Se abre en grande. Ahí puede pagarla o juntarla con otras.'],
+  ['.bar .in', 'Pague en un toque', 'Aquí se suma lo que elige. Toque «Pagar con tarjeta» y se abre la página segura de pago.'],
   ['[data-tab="ba"]', 'Su baúl de compras', 'Lo que paga aparece aquí en alta calidad durante 30 días.']];
 function bienvenida() {
   const kT = 'pikazo_tour_' + S.user, kN = 'pikazo_nov_' + S.user, n = +(lee(kT) || 0);
@@ -191,7 +194,7 @@ function vMain() {
   else if (S.tab === 'ba') body = vBaul();
   else {
     const n = ofT(...VISTA[S.tab]).length, lp = loose(ofT(...VISTA[S.tab])), vp = vistaPrice(S.tab);
-    body = `<div class="hello"><h2>Así se vería su ${RED[S.tab]}</h2><p>Toque cualquier pieza para verla grande, elegirla o pedirla.</p></div>
+    body = `<div class="hello"><h2>Así se vería su ${RED[S.tab]}</h2><p>Toque cualquier pieza para verla grande y pagarla.</p></div>
      <div class="phone">${{ ig: vIG, fb: vFB, tt: vTT, wa: vWA }[S.tab]()}</div>
      ${n ? `<div class="buyview"><button class="btn gold" data-view="${S.tab}">Adquirir esta vista · ${Q(vp)}${vp < lp ? ` <small style="font-weight:500">(suelto ${Q(lp)})</small>` : ''}</button></div>` : ''}`;
   }
@@ -208,7 +211,7 @@ function vBar() {
     else if (superPrice() < lp) sub = 'El Superpack sale en ' + Q(superPrice());
   }
   return `<div class="bar"><div class="in"><div class="tx"><b>${S.pack ? nomPack() + ' · ' : ''}${n} pieza${n === 1 ? '' : 's'} · ${Q(total())}</b><small>${sub || (n ? '&nbsp;' : 'Toque una pieza para elegirla')}</small></div>
-   <button class="go" data-req ${n && !falta.length ? '' : 'disabled'}>Pedir link de pago</button></div></div>`;
+   <button class="go" data-req ${n && !falta.length ? '' : 'disabled'}>${ePagar()}</button></div></div>`;
 }
 const hoja = (h, etiqueta) => `<div class="ov" data-close><div class="sheet" data-stop role="dialog" aria-modal="true" aria-label="${etiqueta}">${h}</div></div>`;
 function vSheet() {
@@ -218,27 +221,26 @@ function vSheet() {
      <li><svg viewBox="0 0 24 24" fill="none" stroke="#201452" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>Elija <b>Agregar a inicio</b>.</span></li>
      <li><img src="img/iso.svg" alt="" style="width:52px;height:52px"><span>Toque <b>Agregar</b>. Abra PIKAZO desde su pantalla de inicio.</span></li></ul>` : `<p class="meta">En Chrome, toque el menú ⋮ y elija <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</p>`}<button class="btn" data-close>Entendido</button>`, 'Instalar la app');
   if (S.req) {
-    return hoja(`<h3>Pedir link de pago</h3><p class="meta">${nomPack() || 'Piezas sueltas'}</p>
+    const lista = `<h3>Su compra</h3><p class="meta">${nomPack() || 'Piezas sueltas'}</p>
      ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}</small></span></div>`).join('')}
-     <div class="tot"><span>Total</span><span>${Q(S.sent ? S.totalSrv : total())}</span></div>
-     ${S.sent ? (S.pagado ? `<div class="msgbox ok">✓ ¡Pago confirmado! Sus archivos de la solicitud ${esc(S.codigo)} ya están en «Mi baúl». Descárguelos y guárdelos.</div><button class="btn gold" data-irbaul>Ir a mi baúl</button>`
-      : S.pagoUrl ? `<div class="msgbox ok">✓ Solicitud ${esc(S.codigo)} lista. Pague con tarjeta en la página segura de Recurrente: sus datos de tarjeta los ve solo Recurrente, nunca PIKAZO. Al confirmarse el pago, sus archivos aparecen en «Mi baúl».</div>
-        <a class="btn gold" data-pagar href="${esc(S.pagoUrl)}" target="_blank" rel="noopener noreferrer">Pagar con tarjeta · ${Q(S.totalSrv)}</a>
+     <div class="tot"><span>Total</span><span>${Q(S.sent ? S.totalSrv : total())}</span></div>`;
+    const pie = S.busy === 'enviar' ? `<div class="msgbox" role="status">${TARJETA ? 'Abriendo la página segura de pago… Los datos de su tarjeta los ve solo Recurrente, nunca PIKAZO.' : 'Enviando su pedido…'}</div><button class="btn gold" disabled>Un momento…</button>`
+      : !S.sent ? `${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-send ${S.busy ? 'disabled' : ''}>${ePagar()} · ${Q(total())}</button><button class="btn ghost" data-close>Volver</button>`
+      : S.pagado ? `<div class="msgbox ok">✓ ¡Pago confirmado! Sus archivos de la solicitud ${esc(S.codigo)} ya están en «Mi baúl». Descárguelos y guárdelos.</div><button class="btn gold" data-irbaul>Ir a mi baúl</button>`
+      : S.pagoUrl ? `<div class="msgbox ok">Al confirmarse el pago, sus archivos quedan en «Mi baúl» por ${DIAS_BAUL} días.</div>
+        <a class="btn gold" data-pagar href="${esc(S.pagoUrl)}">Pagar con tarjeta · ${Q(S.totalSrv)}</a>
         <button class="btn" data-yapague ${S.rev ? 'disabled' : ''}>${S.rev ? 'Revisando…' : 'Ya pagué'}</button><button class="btn ghost" data-close>Cerrar</button>`
-      : `<div class="msgbox ok">✓ Solicitud ${esc(S.codigo)} enviada. PIKAZO le enviará el link de pago por WhatsApp. Al pagar, su compra aparece en «Mi baúl».</div><button class="btn" data-close>Cerrar</button>`)
-      : `<div class="msgbox">Al pagar, sus archivos quedan en «Mi baúl» por ${DIAS_BAUL} días. Descárguelos y guárdelos: después se borran de aquí.</div>
-        ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-send ${S.busy ? 'disabled' : ''}>${S.busy ? 'Enviando…' : 'Enviar solicitud'}</button><button class="btn ghost" data-close>Volver</button>`}`, 'Pedir link de pago');
+      : `<div class="msgbox ok">✓ Solicitud ${esc(S.codigo)} enviada. PIKAZO le enviará el link de pago por WhatsApp. Al pagar, su compra aparece en «Mi baúl».</div><button class="btn" data-close>Cerrar</button>`;
+    return hoja(lista + pie, 'Su compra');
   }
   const i = BY[S.sheet]; if (!i) return '';
-  const on = S.sel.includes(i.id), m = S.dl === i.id, v = i.t === 'video';
+  const on = S.sel.includes(i.id), v = i.t === 'video';
   return hoja(`<h3>${i.n}</h3><p class="meta">${TIPO[i.t]} · ${Q(PRECIO[i.t])}</p>
      ${v ? (VID[i.id] ? `<video class="big" src="${VID[i.id]}" poster="${IMG[i.id]}" controls playsinline loop controlslist="nodownload noremoteplayback" disablepictureinpicture></video>` : `<img class="big" src="${IMG[i.id]}" alt=""><p class="calidad">Cargando el video…</p>`) : `<img class="big" src="${IMG[i.id]}" alt="${i.n}" draggable="false">`}
-     <p class="calidad">Vista previa en baja calidad. Al pagar recibe ${v ? 'el video en alta calidad y sin marca' : 'el archivo original en alta calidad, listo para publicar'}.</p>
-     ${m && v ? `<div class="msgbox">Puede descargar una copia de prueba en baja calidad y con marca de agua. El video en alta calidad se habilita después del pago.</div>
-        <button class="btn" data-dlprev ${VID[i.id] ? '' : 'disabled'}>Descargar copia de prueba</button><button class="btn gold" data-only="${esc(i.id)}">Pedir link de pago de este video</button>`
-      : m ? `<div class="msgbox">Esta pieza se descarga después del pago. Solicite su link de pago y la recibe en «Mi baúl».</div><button class="btn gold" data-only="${esc(i.id)}">Pedir link de pago de esta pieza</button>`
-      : `<button class="btn" data-dl="${esc(i.id)}">Descargar</button>`}
-     <button class="btn ghost" data-toggle="${esc(i.id)}">${on ? 'Quitar de mi selección' : 'Elegir para mi selección'}</button><button class="btn ghost" data-close>Cerrar</button>`, i.n);
+     <p class="calidad">Vista previa en baja calidad. Al pagar descarga ${v ? 'el video en alta calidad y sin marca' : 'el archivo original en alta calidad, listo para publicar'}.</p>
+     <button class="btn gold" data-only="${esc(i.id)}">${ePagar()} · ${Q(PRECIO[i.t])}</button>
+     ${v ? `<button class="btn ghost" data-dlprev ${VID[i.id] ? '' : 'disabled'}>Descargar copia de prueba con marca de agua</button>` : ''}
+     <button class="btn ghost" data-toggle="${esc(i.id)}">${on ? 'Quitar de mi selección' : 'Juntar con otras piezas'}</button><button class="btn ghost" data-close>Cerrar</button>`, i.n);
 }
 const abierta = () => !!(S.sheet || S.req || S.inst || S.archivo);
 const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -255,7 +257,7 @@ function render() {
   ubicar();
   if (abierta() && !(history.state && history.state.hoja)) history.pushState({ hoja: 1 }, '');   /* el botón Atrás cierra la hoja, no la app */
 }
-const cerrar = () => { S.sheet = null; S.dl = null; S.req = false; S.inst = false; S.archivo = null; S.err = ''; };
+const cerrar = () => { S.sheet = null; S.req = false; S.inst = false; S.archivo = null; S.err = ''; };
 addEventListener('popstate', () => { if (abierta()) ACC.close(); });
 
 /* ===== Acciones ===== */
@@ -289,24 +291,26 @@ async function entrar() {
   bienvenida(); render();
   if (S.retorno) volvioDePagar();
 }
-async function verPerfil() {
+async function verPerfil(guardada) {
   if (S.busy) return;
-  const h = $('f-hasta').value; S.hastaTmp = h;
+  const h = guardada || $('f-hasta').value; S.hastaTmp = h;
   if (!h || day(h) < day(S.hoy) || day(h) > day(S.hoy) + 120) { S.err = 'Elija una fecha entre hoy y el ' + fmt(addDays(S.hoy, 120)) + '.'; return render(); }
   S.err = ''; S.busy = 'perfil'; render();
   const r = await llamar('perfil', { hasta: h }); S.busy = '';
   if (!r) return;
   if (r.error) { S.err = r.error; return render(); }
-  cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null });
+  TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null });
   if (S.toca) { S.paso = 0; S.toca = false; }
   scrollTo(0, 0); render();
 }
 async function abrirPieza(id) {
-  S.sheet = id; S.dl = null; render();
+  S.sheet = id; render();
   if (BY[id].t !== 'video' || VID[id]) return;
   const r = await llamar('video', { id, hasta: S.hasta });
   if (r && /^data:video\/mp4;base64,[A-Za-z0-9+/=]+$/.test(r.uri || '')) { VID[id] = r.uri; if (S.sheet === id) render(); } else if (r) say(r.error || 'No se pudo cargar el video.');
 }
+const irA = u => location.assign(u);
+function pagarYa(o) { Object.assign(S, { sheet: null, req: true, sent: false, pagado: false, pagoUrl: '', err: '' }, o); if (S.busy) render(); else enviar(); }
 async function enviar() {
   if (S.busy) return;
   S.err = ''; S.busy = 'enviar'; render();
@@ -314,15 +318,16 @@ async function enviar() {
   if (!r) return;
   if (r.error) { S.err = r.error; return render(); }
   const url = /^https:\/\/[^\s"'<>]+$/.test(r.pago || '') ? r.pago : '';
-  Object.assign(S, { sent: true, codigo: r.codigo, totalSrv: r.total, pagoUrl: url, pagado: false }); COMPRAS = null; render();
-  llamar('avisar', { codigo: r.codigo, tipo: 'pedido' });   // aparte: el aviso al celular de Pikazo no se espera
+  Object.assign(S, { sent: true, codigo: r.codigo, totalSrv: r.total, pagoUrl: url, pagado: !!r.pagado }); COMPRAS = null; render();
+  llamar('avisar', { codigo: r.codigo, tipo: r.pagado ? 'pago' : 'pedido' }, 60000, true);   // aparte: el aviso al celular de Pikazo no se espera
+  if (url && !r.pagado) { pon('pikazo_vuelta', S.hasta); sondear(r.codigo); irA(url); }   // misma pestaña: así ningún bloqueador de ventanas lo detiene
 }
 /* ===== Pago con tarjeta: la app nunca decide si pagó; le pregunta al servidor, y el servidor le pregunta a Recurrente ===== */
 let sondeo = null;
 async function comprobar(codigo) {
   const r = await llamar('verificar', { codigo }, 30000);
   if (!r || r.error) return '';
-  if (r.estado === 'Pagado' && r.nuevo) llamar('avisar', { codigo, tipo: 'pago' });
+  if (r.estado === 'Pagado' && r.nuevo) llamar('avisar', { codigo, tipo: 'pago' }, 60000, true);
   return r.estado || '';
 }
 function sondear(codigo) {   // mientras paga en la otra pestaña: revisa cada 4 s, hasta 10 minutos, y solo si esta pestaña se ve
@@ -343,21 +348,28 @@ async function revisarPago(manual) {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.sent && S.pagoUrl && !S.pagado) revisarPago(false); });
 /* Al volver de Recurrente (dirección «?pago=SOL-0001») se confirma el pago y se avisa */
-const vRetorno = () => `<div class="login"><div class="card"><h1>${S.rEstado === 'Pagado' ? '¡Pago confirmado!' : 'Revisando su pago'}</h1>
-  ${S.rEstado === 'Pagado' ? `<p>Gracias. Sus archivos de la solicitud ${esc(S.retorno)} ya están en «Mi baúl». Descárguelos y guárdelos.</p><button class="btn gold" data-seguir>Entrar a mi portafolio</button>`
-   : S.rEstado === 'Pendiente' ? `<p>Todavía no vemos su pago. Si ya pagó, espere unos segundos y toque «Revisar de nuevo».</p><button class="btn gold" data-rever>Revisar de nuevo</button><button class="btn ghost" data-seguir>Entrar a mi portafolio</button>`
+const vRetorno = () => S.rEstado === 'Pagado'
+  ? `<div class="hello"><h2>¡Pago confirmado!</h2><p>Gracias. Ya puede descargar su compra.</p></div>${vBaul(S.retorno)}<div class="buyview"><button class="btn ghost" data-seguir>Volver a mi portafolio</button></div>`
+  : `<div class="login"><div class="card"><h1>Revisando su pago</h1>${S.rEstado === 'Pendiente' ? `<p>Todavía no vemos su pago. Si ya pagó, espere unos segundos y toque «Revisar de nuevo».</p><button class="btn gold" data-rever>Revisar de nuevo</button><button class="btn ghost" data-seguir>Volver a mi portafolio</button>`
    : '<p>Un momento, estamos confirmando con Recurrente…</p>'}</div></div>`;
 async function volvioDePagar() {
-  S.rEstado = ''; render();
-  const e = await comprobar(S.retorno);
-  S.rEstado = e === 'Pagado' ? 'Pagado' : 'Pendiente'; COMPRAS = null; render();
+  const cod = S.retorno; S.rEstado = ''; render(); let e = '';
+  for (let i = 0; i < 4; i++) {   // el banco puede tardar unos segundos en confirmar
+    if (i) await new Promise(ok => setTimeout(ok, 2500));
+    e = await comprobar(cod); if (e === 'Pagado' || S.retorno !== cod) break;
+  }
+  if (S.retorno !== cod) return;
+  S.rEstado = e === 'Pagado' ? 'Pagado' : 'Pendiente'; COMPRAS = null; if (e === 'Pagado') S.tab = 'ba'; render();
+  if (e === 'Pagado') cargarCompras();
 }
+let VUELTA = '';   // la fecha que estaba viendo cuando se fue a pagar: al regresar no se la pedimos otra vez
+const retomar = () => { const h = VUELTA; VUELTA = ''; if (/^\d{4}-\d{2}-\d{2}$/.test(h) && day(h) >= day(S.hoy)) verPerfil(h); };
 async function cargarCompras() {
   const r = await llamar('compras'); if (!r) return;
   if (r.error) return say(r.error);
   COMPRAS = r.compras; DIAS_BAUL = r.dias; if (S.tab === 'ba') render();
   let cambio = false;   // lo que quedó pendiente con link de tarjeta se confirma ahora (por si pagó y cerró la página)
-  for (const c of COMPRAS.filter(x => x.estado === 'Pendiente' && x.link).slice(0, 3)) { if (await comprobar(c.codigo) === 'Pagado') cambio = true; }
+  for (const c of COMPRAS.filter(x => x.estado === 'Pendiente' && x.link).slice(0, 3)) { const e = await comprobar(c.codigo); if (e === 'Pagado' || e === 'Cancelada') cambio = true; }
   if (cambio) { const r2 = await llamar('compras'); if (r2 && !r2.error) { COMPRAS = r2.compras; if (S.tab === 'ba') render(); } }
 }
 const aBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -392,20 +404,20 @@ const ACC = {
   tfin() { S.paso = null; scrollTo(0, 0); render(); },
   tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); },
   open: abrirPieza,
-  toggle(v) { if (toggle(v)) { S.sheet = null; S.dl = null; render(); } },
-  dl(v) { S.dl = v; render(); },
-  only(v) { Object.assign(S, { pack: null, sel: [v], sheet: null, dl: null, req: true, sent: false, err: '' }); render(); },
+  toggle(v) { if (toggle(v)) { S.sheet = null; render(); } },
+  only(v) { pagarYa({ pack: null, sel: [v] }); },
+  todo() { pagarYa({ pack: 'super', sel: ITEMS.map(i => i.id) }); },
   pack: setPack,
-  view(v) { Object.assign(S, { pack: 'v_' + v, sel: ofT(...VISTA[v]), req: true, sent: false, err: '' }); render(); },
-  req() { Object.assign(S, { sheet: null, req: true, sent: false, err: '' }); render(); },
+  view(v) { pagarYa({ pack: 'v_' + v, sel: ofT(...VISTA[v]) }); },
+  req() { pagarYa({}); },
   close() { if (S.busy === 'enviar') return; if (S.sent) { S.sel = []; S.pack = null; S.sent = false; S.pagado = false; S.pagoUrl = ''; clearInterval(sondeo); } cerrar(); render(); },
   cambiar() { Object.assign(S, { hastaTmp: S.hasta, hasta: null, sel: [], pack: null, err: '' }); render(); },
   salir() { llamar('salir'); salir(); S.user = ''; scrollTo(0, 0); render(); },
   dlprev() { if (VID[S.sheet]) listo(new File([aBytes(VID[S.sheet].split(',')[1])], 'PIKAZO-vista-previa.mp4', { type: 'video/mp4' })); },
-  pagar() { sondear(S.codigo); },
+  pagar() { pon('pikazo_vuelta', S.hasta || ''); if (S.sent) sondear(S.codigo); },
   yapague() { revisarPago(true); },
   irbaul() { S.sel = []; S.pack = null; S.sent = false; S.pagado = false; S.pagoUrl = ''; cerrar(); S.tab = 'ba'; scrollTo(0, 0); render(); cargarCompras(); },
-  seguir() { S.retorno = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } render(); },
+  seguir() { S.retorno = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } S.tab = 'ig'; render(); retomar(); },
   rever() { volvioDePagar(); },
   async revc(cod) { if (await comprobar(cod) === 'Pagado') { say('Pago confirmado.'); cargarCompras(); } else say('Todavía no vemos su pago. Si ya pagó, espere unos segundos y toque de nuevo.'); },
   bajar, buscar: () => buscar(true),
@@ -444,7 +456,9 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ===== Arranque: si la sesión sigue viva, no pide la clave otra vez ===== */
-try { const s = JSON.parse(lee('pikazo_sesion') || 'null'); if (s && s.token) { Object.assign(S, { logged: true, token: s.token, user: s.user, hoy: hoyGT() }); CLIENT.nombre = esc(s.nombre); bienvenida(); } } catch (e) { quita('pikazo_sesion'); }
+const deCobro = /[?&]pago=/.test(location.search) || !!lee('pikazo_vuelta');   // regresa de la página de pago: sin bienvenida encima
+try { const s = JSON.parse(lee('pikazo_sesion') || 'null'); if (s && s.token) { Object.assign(S, { logged: true, token: s.token, user: s.user, hoy: hoyGT() }); CLIENT.nombre = esc(s.nombre); if (!deCobro) bienvenida(); } } catch (e) { quita('pikazo_sesion'); }
 try { const p = new URLSearchParams(location.search).get('pago'); if (/^SOL-\d{4,}$/.test(p || '')) S.retorno = p; } catch (e) { /* nada */ }
+if (S.logged) { VUELTA = lee('pikazo_vuelta') || ''; quita('pikazo_vuelta'); }
 render();
-if (S.logged && S.retorno) volvioDePagar();
+if (S.logged) { if (S.retorno) volvioDePagar(); else retomar(); }

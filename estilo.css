@@ -237,3 +237,10 @@ body.fuera{padding-bottom:0;background:var(--navy)}
 .pw img{height:84px;width:auto}.pw a,.pw button{color:#fff;text-decoration:underline;padding:0}
 @media(min-width:900px){.rbar,.tabs{box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax)}.rbar{border-bottom-color:transparent}}
 @media(max-width:860px){.ent .in{grid-template-columns:minmax(0,1fr);gap:22px;padding:36px 20px 56px;min-height:0}.ent .tx p{font-size:16px}.ent .smile{margin:8px 0 14px}.ent .tx .esp{margin-top:10px}.caja{padding:26px 0}.caja .hoja{inset:0 -40px 0 30px}}
+.camp{display:block;margin-bottom:12px}
+.perm{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px auto 4px;max-width:300px;box-shadow:0 8px 24px rgba(32,20,82,.14);font-size:13px;text-align:right;color:#1a1a1a}
+.perm p{text-align:left;margin:0 0 12px!important;color:inherit!important;font-size:13px!important}
+.perm span{color:#8a86a0;margin-right:18px}
+.perm b{display:inline-block;background:var(--gold);color:var(--navy);border-radius:999px;padding:7px 16px;animation:late 1.4s ease-in-out infinite}
+@keyframes late{50%{transform:scale(1.07);box-shadow:0 0 0 7px rgba(255,211,2,.35)}}
+.sheet .meta+.meta{margin-top:8px}.caja .card p{font-size:15px;line-height:1.5;margin-bottom:6px}

@@ -39,7 +39,7 @@ async function llamar(accion, d, ms = 60000, sigue = false) {   // sigue: termin
 }
 
 /* ===== Estado y reglas ===== */
-const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, req: false, carro: false, deCarro: false, primer: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null, pagoUrl: '', pagado: false, rev: false, retorno: '', rEstado: '' });
+const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, req: false, carro: false, avi: '', dueno: '', duenoOk: false, deCarro: false, primer: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null, pagoUrl: '', pagado: false, rev: false, retorno: '', rEstado: '' });
 const S = INICIO();
 const hoyGT = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatemala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const day = s => Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000);
@@ -130,6 +130,50 @@ function vPacks() {
    ${Object.entries(PACKS).map(([k, p]) => card(k, p.n, p.d, p.price, suelto(p), alcanza(p))).join('')}
    ${card('super', 'Superpack', 'Todo lo que está disponible ahora (' + ITEMS.length + ' piezas)', superPrice(), lp, ITEMS.length > 0)}</div>`;
 }
+
+/* ===== Avisos al celular ===== */
+const puedeAvisos = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const kAvi = () => 'pikazo_avisos_' + S.user;
+const CAMPANA = '<svg class="camp" viewBox="0 0 48 48" width="60" height="60" aria-hidden="true"><path d="M0 0h32a16 16 0 0 1 16 16v32H16A16 16 0 0 1 0 32Z" fill="#201452"/><path d="M24 11a9 9 0 0 0-9 9v7l-3 5h24l-3-5v-7a9 9 0 0 0-9-9Zm-3 24a3 3 0 0 0 6 0" fill="#FFD302"/></svg>';
+const PERMISO = '<div class="perm" aria-hidden="true"><p>pikazo-gt.github.io quiere enviar notificaciones</p><span>Bloquear</span><b>Permitir</b></div>';
+function vAvisos() {
+  if (S.avi === 'iphone') return hoja(`${CAMPANA}<h3>Activar los avisos</h3><p class="meta">En iPhone, los avisos llegan solo con la app instalada. Son 3 pasos y se hace una vez.</p><button class="btn gold" data-inst>Ver cómo instalarla</button><button class="btn ghost" data-avino>Ahora no</button>`, 'Activar los avisos');
+  if (S.avi === 'bloqueado') return hoja(`${CAMPANA}<h3>Los avisos están bloqueados</h3><p class="meta">Se activan desde el navegador: tocar el ícono a la izquierda de la dirección (o mantener presionado el ícono de la app), entrar a <b>Permisos</b> o <b>Notificaciones</b> y elegir <b>Permitir</b>.</p><button class="btn" data-avino>Entendido</button>`, 'Avisos bloqueados');
+  return hoja(`${CAMPANA}<h3>¿Activar los avisos?</h3><p class="meta">Para enterarse al momento cuando haya imágenes nuevas, cuando se acerque una fecha importante o cuando haya una oferta.</p>
+    <p class="meta"><b>Después de tocar «Activar», el teléfono pregunta. Hay que elegir «Permitir»:</b></p>${PERMISO}<button class="btn gold" data-avisi ${S.busy ? 'disabled' : ''}>${S.busy === 'avisos' ? 'Activando…' : 'Activar avisos'}</button><button class="btn ghost" data-avino>Ahora no</button>`, 'Activar los avisos');
+}
+function ofrecerAvisos(pidio) {   // primero esta ventana y después la del navegador: si ahí tocan «Bloquear», la página ya no puede volver a preguntar
+  if (!S.logged || S.wel || S.paso != null || abierta() || S.busy) return;
+  const sirve = puedeAvisos(), dado = sirve && Notification.permission === 'granted';
+  if (dado) { suscribir(!pidio).then(ok => { if (pidio) say(ok ? 'Los avisos ya están activados.' : 'No se pudieron activar. Hay que intentar de nuevo.'); }); return; }
+  if (!pidio && +(lee(kAvi()) || 0) > Date.now()) return;
+  const como = sirve ? (Notification.permission === 'denied' ? 'bloqueado' : 'si') : esIOS() && !instalada() ? 'iphone' : '';
+  if (!como) { if (pidio) say('Este navegador no permite avisos.'); return; }
+  if (como === 'bloqueado' && !pidio) return;
+  S.avi = como; render();
+}
+async function suscribir(callado) {   // registra este dispositivo en el servidor; si ya está, no repite
+  try {
+    const r = await navigator.serviceWorker.ready; let s = await r.pushManager.getSubscription();
+    if (!s) { const k = await llamar('llave'); if (!k || !k.k) return false; s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(k.k.replace(/-/g, '+').replace(/_/g, '/')) }); }
+    const marca = (S.dueno ? 'PIKAZO' : S.user) + '|' + s.endpoint; if (callado && lee('pikazo_sus') === marca) return true;
+    const x = await llamar('suscribir', { endpoint: s.endpoint, dueno: S.dueno }); if (x && x.error) S.err = x.error;
+    if (x && x.ok) { pon('pikazo_sus', marca); return true; }
+  } catch (e) { console.warn('Avisos: ' + e); }
+  return false;
+}
+async function activarAvisos() {
+  if (S.busy) return; S.err = '';
+  const p = await Notification.requestPermission();   // la ventana del teléfono; tiene que salir justo después del toque
+  if (p !== 'granted') { S.avi = p === 'denied' ? 'bloqueado' : ''; if (S.dueno && p !== 'granted') S.err = 'Faltó elegir «Permitir».'; if (!S.dueno) pon(kAvi(), Date.now() + 3 * 864e5); return render(); }
+  S.busy = 'avisos'; render(); const ok = await suscribir(false); S.busy = '';
+  if (S.dueno) { S.duenoOk = ok; if (!ok && !S.err) S.err = 'No se pudo activar. Hay que intentar de nuevo.'; return render(); }
+  S.avi = ''; render(); say(ok ? 'Listo: avisos activados.' : 'No se pudieron activar. Hay que intentar de nuevo.');
+}
+/* Enlace personal de PIKAZO («?dueno=…», llega por correo): este celular recibe los pedidos y pagos */
+const vDueno = () => `<section class="ent"><div class="in"><div class="tx"><h1>Pedidos y pagos <span>en este celular</span></h1><p>Cada vez que un cliente pida o pague algo, va a sonar aquí, aunque la app esté cerrada.</p></div>
+  <div class="caja"><div class="hoja" aria-hidden="true"></div><div class="card">${CAMPANA}${S.duenoOk ? '<h2>¡Listo!</h2><p>En unos segundos llega un aviso de prueba.</p><button class="btn" data-duenofin>Ir al portal</button>'
+    : `<h2>Activar avisos</h2>${puedeAvisos() ? `<p><b>El teléfono va a preguntar. Hay que elegir «Permitir»:</b></p>${PERMISO}` : '<p>Este navegador no permite avisos. En Android, abrir el enlace con Chrome.</p>'}${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-avisi ${S.busy || !puedeAvisos() ? 'disabled' : ''}>${S.busy ? 'Activando…' : 'Activar en este celular'}</button>`}</div></div></div></section>`;
 
 /* ===== Advertencia antes del primer pago ===== */
 const kPrimer = () => 'pikazo_primer_pago_' + S.user;
@@ -258,6 +302,7 @@ function vBar() {
 }
 const hoja = (h, etiqueta) => `<div class="ov" data-close><div class="sheet" data-stop role="dialog" aria-modal="true" aria-label="${etiqueta}">${h}</div></div>`;
 function vSheet() {
+  if (S.avi && !S.inst) return vAvisos();
   if (S.archivo) return hoja(`<h3>El archivo está listo</h3><p class="meta">En el botón aparece «Guardar imagen», «Guardar video» o «Guardar en Archivos».</p><button class="btn gold" data-guardar>Guardar archivo</button><button class="btn ghost" data-close>Cerrar</button>`, 'Guardar archivo');
   if (S.inst) return hoja(`<h3>Instalar la app en el celular</h3>${esIOS() ? `<p class="meta">En iPhone se hace desde Safari, en 3 pasos:</p><ul class="inst">
      <li><svg viewBox="0 0 24 24" fill="none" stroke="#201452" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg><span>Tocar el botón <b>Compartir</b> de Safari.</span></li>
@@ -294,15 +339,15 @@ function vSheet() {
      ${v ? `<button class="btn ghost" data-dlprev ${VID[i.id] ? '' : 'disabled'}>Descargar copia de prueba con marca de agua</button>` : ''}
      <button class="btn ghost" data-toggle="${esc(i.id)}">${on ? 'Quitar del carrito' : 'Agregar al carrito'}</button><button class="btn ghost" data-close>Cerrar</button>`, i.n);
 }
-const abierta = () => !!(S.sheet || S.req || S.carro || S.inst || S.archivo);
+const abierta = () => !!(S.avi || S.sheet || S.req || S.carro || S.inst || S.archivo);
 const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function render() {
-  document.body.classList.toggle('fuera', !S.logged);
+  document.body.classList.toggle('fuera', !S.logged || !!S.dueno);
   const cab = vCab(); if (cab !== CAB) { CAB = cab; $('hdr').innerHTML = cab; }
   const filas = [...document.querySelectorAll('.phone .row, .phone .st')].map(x => x.scrollLeft), hs = document.querySelector('.sheet'), hy = hs ? hs.scrollTop : 0;
-  const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Instalar la app</button>'}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
-  $('app').innerHTML = (!S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged ? pie : vPieWeb()) + (S.logged && S.hasta && S.tab !== 'ba' ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
+  const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Instalar la app</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
+  $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && S.tab !== 'ba' ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
   document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; });
   const h2 = document.querySelector('.sheet'); if (h2) h2.scrollTop = hy;
   document.body.style.overflow = abierta() ? 'hidden' : '';
@@ -310,7 +355,7 @@ function render() {
   ubicar();
   if (abierta() && !(history.state && history.state.hoja)) history.pushState({ hoja: 1 }, '');   /* el botón Atrás cierra la hoja, no la app */
 }
-const cerrar = () => { S.sheet = null; S.req = false; S.carro = false; S.inst = false; S.archivo = null; S.err = ''; };
+const cerrar = () => { if (S.avi) { if (S.avi !== 'bloqueado') pon(kAvi(), Date.now() + 3 * 864e5); S.avi = ''; } S.sheet = null; S.req = false; S.carro = false; S.inst = false; S.archivo = null; S.err = ''; };
 addEventListener('popstate', () => { if (abierta()) ACC.close(); });
 
 /* ===== Acciones ===== */
@@ -352,7 +397,7 @@ async function verPerfil(guardada) {
   if (r.error) { S.err = r.error; return render(); }
   TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null }); leerCarrito();
   if (S.toca) { S.paso = 0; S.toca = false; }
-  scrollTo(0, 0); render();
+  scrollTo(0, 0); render(); if (!guardada) setTimeout(ofrecerAvisos, 1500);   // al regresar de pagar no se interrumpe
 }
 async function abrirPieza(id) {
   S.sheet = id; render();
@@ -463,8 +508,10 @@ const ACC = {
   welok() { S.wel = false; if (S.hasta && S.toca) { S.paso = 0; S.toca = false; } render(); },
   welno() { S.wel = false; S.toca = false; render(); },
   tour() { cerrar(); if (S.hasta) { S.tab = 'ig'; S.paso = 0; } else { S.wel = true; S.soloNov = false; S.toca = true; } render(); },
-  tsig() { S.paso = S.paso < PASOS.length - 1 ? S.paso + 1 : null; if (S.paso === null) scrollTo(0, 0); render(); },
-  tfin() { S.paso = null; scrollTo(0, 0); render(); },
+  tsig() { S.paso = S.paso < PASOS.length - 1 ? S.paso + 1 : null; if (S.paso === null) { scrollTo(0, 0); setTimeout(ofrecerAvisos, 600); } render(); },
+  tfin() { S.paso = null; scrollTo(0, 0); render(); setTimeout(ofrecerAvisos, 600); },
+  avisi: activarAvisos, avino() { cerrar(); render(); }, avisos() { ofrecerAvisos(true); },
+  duenofin() { S.dueno = ''; S.duenoOk = false; S.err = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } render(); },
   tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); },
   open: abrirPieza,
   toggle(v) { const habia = S.sel.includes(v); if (toggle(v)) { guardarCarrito(); S.sheet = null; render(); say(habia ? 'Se quitó del carrito.' : 'Agregado al carrito.'); } },
@@ -489,7 +536,7 @@ const ACC = {
   async revc(cod) { if (await comprobar(cod) === 'Pagado') { say('Pago confirmado.'); cargarCompras(); } else say('El pago todavía no aparece. Si ya se hizo, puede tardar unos segundos.'); },
   bajar, buscar: () => buscar(true),
   async guardar() { try { await navigator.share({ files: [S.archivo] }); cerrar(); render(); } catch (e) { if (e.name !== 'AbortError') entregar(S.archivo); } },
-  async inst() { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; } else { S.inst = true; render(); } }
+  async inst() { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; } else { S.avi = ''; S.inst = true; render(); } }
 };
 function toque(e) {
   const t = e.target.closest(Object.keys(ACC).map(k => `[data-${k}]`).join(',')); if (!t || t.disabled) return;
@@ -505,7 +552,9 @@ document.addEventListener('keydown', e => {
 /* ===== Instalar y actualizar ===== */
 let instalar = null, reg = null, recargar = false;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; });
-const avisarNueva = () => { $('nueva').innerHTML = '<div class="nueva" role="alert">Hay una versión nueva<button id="act">Actualizar</button></div>'; $('act').onclick = () => { recargar = true; reg.waiting ? reg.waiting.postMessage('actualizar') : location.reload(); }; };
+let toco = false; for (const x of ['keydown', 'pointerdown']) addEventListener(x, () => { toco = true; }, { once: true, capture: true });
+const avisarNueva = () => { if (!toco && performance.now() < 20000 && reg.waiting) { recargar = true; return reg.waiting.postMessage('actualizar'); }   // recién abierta y sin tocar nada: se actualiza sola
+  $('nueva').innerHTML = '<div class="nueva" role="alert">Hay una versión nueva<button id="act">Actualizar</button></div>'; $('act').onclick = () => { recargar = true; reg.waiting ? reg.waiting.postMessage('actualizar') : location.reload(); }; };
 async function buscar(aviso) {
   if (!reg) { if (aviso) say('Este navegador no permite actualizar desde aquí. Hay que recargar la página.'); return; }
   if (aviso) say('Buscando…');
@@ -527,5 +576,6 @@ const deCobro = /[?&]pago=/.test(location.search) || !!lee('pikazo_vuelta');   /
 try { const s = JSON.parse(lee('pikazo_sesion') || 'null'); if (s && s.token) { Object.assign(S, { logged: true, token: s.token, user: s.user, hoy: hoyGT() }); CLIENT.nombre = esc(s.nombre); if (!deCobro) bienvenida(); } } catch (e) { quita('pikazo_sesion'); }
 try { const p = new URLSearchParams(location.search).get('pago'); if (/^SOL-\d{4,}$/.test(p || '')) S.retorno = p; } catch (e) { /* nada */ }
 if (S.logged) { VUELTA = lee('pikazo_vuelta') || ''; quita('pikazo_vuelta'); }
+try { const d = new URLSearchParams(location.search).get('dueno'); if (/^[a-z0-9]{24}$/.test(d || '')) S.dueno = d; } catch (e) { /* nada */ }
 render();
-if (S.logged) { if (S.retorno) volvioDePagar(); else retomar(); }
+if (S.logged && !S.dueno) { if (S.retorno) volvioDePagar(); else retomar(); }

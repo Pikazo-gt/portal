@@ -1,0 +1,11 @@
+{
+  "id": "/portal/", "name": "PIKAZO · Mi portafolio", "short_name": "PIKAZO", "lang": "es",
+  "description": "Vea cómo quedarían sus redes, elija y descargue.",
+  "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
+  "background_color": "#201452", "theme_color": "#201452",
+  "icons": [
+    { "src": "img/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icono-512-m.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

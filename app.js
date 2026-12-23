@@ -27,17 +27,19 @@ const ofT = (...ts) => ITEMS.filter(i => ts.includes(i.t)).map(i => i.id);
 const PID = () => (ITEMS.find(i => i.t === 'perfil') || {}).id;
 
 /* ===== Servidor ===== */
-async function llamar(accion, d) {
+async function llamar(accion, d, ms = 60000) {
   if (!window.SERVIDOR) return { error: 'El portal todavía no está conectado. Escríbanos por WhatsApp al 3096-7362.' };
+  const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await (await fetch(window.SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion, d: Object.assign({ token: S.token }, d) }) })).json();
+    const r = await (await fetch(window.SERVIDOR, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion, d: Object.assign({ token: S.token }, d) }) })).json();
     if (r && r.error === 'SESION') { if (S.logged) { salir(); S.err = 'Su sesión terminó. Ingrese de nuevo.'; render(); } return null; }
     return r;
-  } catch (e) { return { error: 'No se pudo conectar. Revise su internet e intente de nuevo.' }; }
+  } catch (e) { return { error: e && e.name === 'AbortError' ? 'El servidor tardó demasiado. Si estaba pidiendo piezas, revise «Mi baúl» antes de pedir otra vez.' : 'No se pudo conectar. Revise su internet e intente de nuevo.' }; }
+  finally { clearTimeout(reloj); }
 }
 
 /* ===== Estado y reglas ===== */
-const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, dl: null, req: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null });
+const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, dl: null, req: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null, pagoUrl: '', pagado: false, rev: false, retorno: '', rEstado: '' });
 const S = INICIO();
 const hoyGT = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatemala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const day = s => Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000);
@@ -127,7 +129,7 @@ function vBaul() {
       <small class="meta">${viva ? `Pagado el ${fmt(c.pago)} · disponible hasta el ${fmt(c.vence)}` : `Pedido el ${fmt(c.fecha)} · ${esc(c.pack)}`}</small>
       ${pronto ? '<div class="msgbox">Quedan pocos días. Descargue sus archivos y guárdelos en su celular o computadora.</div>' : ''}
       ${c.piezas.map(p => { const k = c.codigo + '|' + p.id; return `<div class="li">${foto(p.uri) ? `<img src="${foto(p.uri)}" alt="">` : viva ? '<div class="sin"></div>' : ''}<span>${esc(p.n)}<br><small class="meta">${esc(TIPO[p.t] || '')}</small></span>${viva ? `<button data-bajar="${esc(k)}" ${S.busy ? 'disabled' : ''}>${S.busy === k ? '<span id="avance">Preparando…</span>' : 'Descargar'}</button>` : ''}</div>`; }).join('')}
-      ${c.link ? `<a class="btn gold" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">Pagar ahora</a>` : c.estado === 'Pendiente' ? '<p class="note">PIKAZO le enviará el link de pago por WhatsApp.</p>' : ''}
+      ${c.link ? `<a class="btn gold" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">Pagar ahora</a><button class="btn ghost" data-revc="${esc(c.codigo)}">Ya pagué: revisar</button>` : c.estado === 'Pendiente' ? '<p class="note">PIKAZO le enviará el link de pago por WhatsApp.</p>' : ''}
       ${c.estado === 'Pagado' && !viva ? '<p class="note">Los archivos de esta compra ya se borraron del portal.</p>' : ''}</div>`;
   }).join('');
 }
@@ -219,7 +221,11 @@ function vSheet() {
     return hoja(`<h3>Pedir link de pago</h3><p class="meta">${nomPack() || 'Piezas sueltas'}</p>
      ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}</small></span></div>`).join('')}
      <div class="tot"><span>Total</span><span>${Q(S.sent ? S.totalSrv : total())}</span></div>
-     ${S.sent ? `<div class="msgbox ok">✓ Solicitud ${esc(S.codigo)} enviada. PIKAZO le enviará el link de pago por WhatsApp. Al pagar, su compra aparece en «Mi baúl».</div><button class="btn" data-close>Cerrar</button>`
+     ${S.sent ? (S.pagado ? `<div class="msgbox ok">✓ ¡Pago confirmado! Sus archivos de la solicitud ${esc(S.codigo)} ya están en «Mi baúl». Descárguelos y guárdelos.</div><button class="btn gold" data-irbaul>Ir a mi baúl</button>`
+      : S.pagoUrl ? `<div class="msgbox ok">✓ Solicitud ${esc(S.codigo)} lista. Pague con tarjeta en la página segura de Recurrente: sus datos de tarjeta los ve solo Recurrente, nunca PIKAZO. Al confirmarse el pago, sus archivos aparecen en «Mi baúl».</div>
+        <a class="btn gold" data-pagar href="${esc(S.pagoUrl)}" target="_blank" rel="noopener noreferrer">Pagar con tarjeta · ${Q(S.totalSrv)}</a>
+        <button class="btn" data-yapague ${S.rev ? 'disabled' : ''}>${S.rev ? 'Revisando…' : 'Ya pagué'}</button><button class="btn ghost" data-close>Cerrar</button>`
+      : `<div class="msgbox ok">✓ Solicitud ${esc(S.codigo)} enviada. PIKAZO le enviará el link de pago por WhatsApp. Al pagar, su compra aparece en «Mi baúl».</div><button class="btn" data-close>Cerrar</button>`)
       : `<div class="msgbox">Al pagar, sus archivos quedan en «Mi baúl» por ${DIAS_BAUL} días. Descárguelos y guárdelos: después se borran de aquí.</div>
         ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-send ${S.busy ? 'disabled' : ''}>${S.busy ? 'Enviando…' : 'Enviar solicitud'}</button><button class="btn ghost" data-close>Volver</button>`}`, 'Pedir link de pago');
   }
@@ -241,7 +247,7 @@ function render() {
   $('hdr').innerHTML = `<div class="top"><div class="logo"><img src="img/iso.svg" alt=""></div><div role="img" aria-label="PIKAZO, Publicidad Inteligente"><div class="nom"></div><small>PUBLICIDAD INTELIGENTE</small></div>${S.logged ? '<div class="der"><button class="ayuda" data-tour aria-label="Ver el recorrido">?</button></div>' : ''}</div>${S.logged && CLIENT.nombre ? `<div class="ribbon">Portafolio de ${CLIENT.nombre}</div>` : ''}`;
   const filas = [...document.querySelectorAll('.phone .row, .phone .st')].map(x => x.scrollLeft), hs = document.querySelector('.sheet'), hy = hs ? hs.scrollTop : 0;
   const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Instalar la app</button>'}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
-  $('app').innerHTML = (!S.logged ? vLogin() : !S.hasta ? vRango() : vMain()) + pie + (S.logged && S.hasta && S.tab !== 'ba' ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
+  $('app').innerHTML = (!S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + pie + (S.logged && S.hasta && S.tab !== 'ba' ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
   document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; });
   const h2 = document.querySelector('.sheet'); if (h2) h2.scrollTop = hy;
   document.body.style.overflow = abierta() ? 'hidden' : '';
@@ -281,6 +287,7 @@ async function entrar() {
   Object.assign(S, { logged: true, token: r.token, hoy: r.hoy }); CLIENT.nombre = esc(r.nombre);
   pon('pikazo_sesion', JSON.stringify({ token: r.token, user: u, nombre: r.nombre }));
   bienvenida(); render();
+  if (S.retorno) volvioDePagar();
 }
 async function verPerfil() {
   if (S.busy) return;
@@ -303,15 +310,55 @@ async function abrirPieza(id) {
 async function enviar() {
   if (S.busy) return;
   S.err = ''; S.busy = 'enviar'; render();
-  const r = await llamar('solicitar', { hasta: S.hasta, ids: S.sel, pack: S.pack || '' }); S.busy = '';
+  const r = await llamar('solicitar', { hasta: S.hasta, ids: S.sel, pack: S.pack || '' }, 45000); S.busy = '';
   if (!r) return;
   if (r.error) { S.err = r.error; return render(); }
-  Object.assign(S, { sent: true, codigo: r.codigo, totalSrv: r.total }); COMPRAS = null; render();
+  const url = /^https:\/\/[^\s"'<>]+$/.test(r.pago || '') ? r.pago : '';
+  Object.assign(S, { sent: true, codigo: r.codigo, totalSrv: r.total, pagoUrl: url, pagado: false }); COMPRAS = null; render();
+  llamar('avisar', { codigo: r.codigo, tipo: 'pedido' });   // aparte: el aviso al celular de Pikazo no se espera
+}
+/* ===== Pago con tarjeta: la app nunca decide si pagó; le pregunta al servidor, y el servidor le pregunta a Recurrente ===== */
+let sondeo = null;
+async function comprobar(codigo) {
+  const r = await llamar('verificar', { codigo }, 30000);
+  if (!r || r.error) return '';
+  if (r.estado === 'Pagado' && r.nuevo) llamar('avisar', { codigo, tipo: 'pago' });
+  return r.estado || '';
+}
+function sondear(codigo) {   // mientras paga en la otra pestaña: revisa cada 4 s, hasta 10 minutos, y solo si esta pestaña se ve
+  clearInterval(sondeo); let n = 0;
+  sondeo = setInterval(async () => {
+    if (++n > 150 || !S.sent || S.codigo !== codigo || S.pagado) return clearInterval(sondeo);
+    if (document.hidden || S.rev) return;
+    if (await comprobar(codigo) === 'Pagado') { clearInterval(sondeo); S.pagado = true; COMPRAS = null; render(); }
+  }, 4000);
+}
+async function revisarPago(manual) {
+  if (S.rev || !S.sent || S.pagado) return;
+  S.rev = true; if (manual) render();
+  const e = await comprobar(S.codigo); S.rev = false;
+  if (e === 'Pagado') { S.pagado = true; COMPRAS = null; clearInterval(sondeo); }
+  else if (manual) say('Todavía no vemos su pago. Si ya pagó, espere unos segundos y toque de nuevo.');
+  render();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.sent && S.pagoUrl && !S.pagado) revisarPago(false); });
+/* Al volver de Recurrente (dirección «?pago=SOL-0001») se confirma el pago y se avisa */
+const vRetorno = () => `<div class="login"><div class="card"><h1>${S.rEstado === 'Pagado' ? '¡Pago confirmado!' : 'Revisando su pago'}</h1>
+  ${S.rEstado === 'Pagado' ? `<p>Gracias. Sus archivos de la solicitud ${esc(S.retorno)} ya están en «Mi baúl». Descárguelos y guárdelos.</p><button class="btn gold" data-seguir>Entrar a mi portafolio</button>`
+   : S.rEstado === 'Pendiente' ? `<p>Todavía no vemos su pago. Si ya pagó, espere unos segundos y toque «Revisar de nuevo».</p><button class="btn gold" data-rever>Revisar de nuevo</button><button class="btn ghost" data-seguir>Entrar a mi portafolio</button>`
+   : '<p>Un momento, estamos confirmando con Recurrente…</p>'}</div></div>`;
+async function volvioDePagar() {
+  S.rEstado = ''; render();
+  const e = await comprobar(S.retorno);
+  S.rEstado = e === 'Pagado' ? 'Pagado' : 'Pendiente'; COMPRAS = null; render();
 }
 async function cargarCompras() {
   const r = await llamar('compras'); if (!r) return;
   if (r.error) return say(r.error);
   COMPRAS = r.compras; DIAS_BAUL = r.dias; if (S.tab === 'ba') render();
+  let cambio = false;   // lo que quedó pendiente con link de tarjeta se confirma ahora (por si pagó y cerró la página)
+  for (const c of COMPRAS.filter(x => x.estado === 'Pendiente' && x.link).slice(0, 3)) { if (await comprobar(c.codigo) === 'Pagado') cambio = true; }
+  if (cambio) { const r2 = await llamar('compras'); if (r2 && !r2.error) { COMPRAS = r2.compras; if (S.tab === 'ba') render(); } }
 }
 const aBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 function entregar(f) {
@@ -351,10 +398,16 @@ const ACC = {
   pack: setPack,
   view(v) { Object.assign(S, { pack: 'v_' + v, sel: ofT(...VISTA[v]), req: true, sent: false, err: '' }); render(); },
   req() { Object.assign(S, { sheet: null, req: true, sent: false, err: '' }); render(); },
-  close() { if (S.busy === 'enviar') return; if (S.sent) { S.sel = []; S.pack = null; S.sent = false; } cerrar(); render(); },
+  close() { if (S.busy === 'enviar') return; if (S.sent) { S.sel = []; S.pack = null; S.sent = false; S.pagado = false; S.pagoUrl = ''; clearInterval(sondeo); } cerrar(); render(); },
   cambiar() { Object.assign(S, { hastaTmp: S.hasta, hasta: null, sel: [], pack: null, err: '' }); render(); },
   salir() { llamar('salir'); salir(); S.user = ''; scrollTo(0, 0); render(); },
   dlprev() { if (VID[S.sheet]) listo(new File([aBytes(VID[S.sheet].split(',')[1])], 'PIKAZO-vista-previa.mp4', { type: 'video/mp4' })); },
+  pagar() { sondear(S.codigo); },
+  yapague() { revisarPago(true); },
+  irbaul() { S.sel = []; S.pack = null; S.sent = false; S.pagado = false; S.pagoUrl = ''; cerrar(); S.tab = 'ba'; scrollTo(0, 0); render(); cargarCompras(); },
+  seguir() { S.retorno = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } render(); },
+  rever() { volvioDePagar(); },
+  async revc(cod) { if (await comprobar(cod) === 'Pagado') { say('Pago confirmado.'); cargarCompras(); } else say('Todavía no vemos su pago. Si ya pagó, espere unos segundos y toque de nuevo.'); },
   bajar, buscar: () => buscar(true),
   async guardar() { try { await navigator.share({ files: [S.archivo] }); cerrar(); render(); } catch (e) { if (e.name !== 'AbortError') entregar(S.archivo); } },
   async inst() { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; } else { S.inst = true; render(); } }
@@ -392,4 +445,6 @@ if ('serviceWorker' in navigator) {
 
 /* ===== Arranque: si la sesión sigue viva, no pide la clave otra vez ===== */
 try { const s = JSON.parse(lee('pikazo_sesion') || 'null'); if (s && s.token) { Object.assign(S, { logged: true, token: s.token, user: s.user, hoy: hoyGT() }); CLIENT.nombre = esc(s.nombre); bienvenida(); } } catch (e) { quita('pikazo_sesion'); }
+try { const p = new URLSearchParams(location.search).get('pago'); if (/^SOL-\d{4,}$/.test(p || '')) S.retorno = p; } catch (e) { /* nada */ }
 render();
+if (S.logged && S.retorno) volvioDePagar();

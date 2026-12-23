@@ -39,7 +39,7 @@ async function llamar(accion, d, ms = 60000, sigue = false) {   // sigue: termin
 }
 
 /* ===== Estado y reglas ===== */
-const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, req: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null, pagoUrl: '', pagado: false, rev: false, retorno: '', rEstado: '' });
+const INICIO = () => ({ logged: false, token: '', user: '', tab: 'ig', sel: [], pack: null, hoy: '', hasta: null, hastaTmp: '', sheet: null, req: false, carro: false, deCarro: false, primer: false, sent: false, err: '', busy: '', codigo: '', totalSrv: 0, wel: false, soloNov: false, paso: null, toca: false, inst: false, archivo: null, pagoUrl: '', pagado: false, rev: false, retorno: '', rEstado: '' });
 const S = INICIO();
 const hoyGT = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatemala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const day = s => Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000);
@@ -64,6 +64,18 @@ const MEM = {};
 const lee = k => { try { return localStorage.getItem(k); } catch (e) { return MEM[k] || null; } };
 const pon = (k, v) => { MEM[k] = String(v); try { localStorage.setItem(k, v); } catch (e) { /* modo privado */ } };
 const quita = k => { delete MEM[k]; try { localStorage.removeItem(k); } catch (e) { /* modo privado */ } };
+
+/* ===== Carrito: se guarda en el dispositivo hasta que lo paga o lo vacía ===== */
+const guardarCarrito = () => pon('pikazo_carrito', JSON.stringify({ u: S.user, sel: S.sel, pack: S.pack }));
+function leerCarrito() {   // solo lo de este usuario y lo que todavía está disponible
+  let c = null; try { c = JSON.parse(lee('pikazo_carrito') || 'null'); } catch (e) { /* nada */ }
+  const mio = c && c.u === S.user && Array.isArray(c.sel) ? c : { sel: [], pack: null };
+  S.sel = mio.sel.filter(id => BY[id]); S.pack = PACKS[mio.pack] ? mio.pack : null;
+}
+function yaPagado(codigo) {   // si lo que se pagó fue el carrito, queda vacío
+  if (lee('pikazo_pagando') !== codigo) return;
+  quita('pikazo_carrito'); quita('pikazo_pagando'); if (!S.req) leerCarrito();
+}
 
 /* ===== Vistas de las redes ===== */
 const im = k => IMG[k] ? `<img src="${IMG[k]}" alt="${BY[k] ? BY[k].n : ''}">` : '<div style="aspect-ratio:1;background:#e5e7eb"></div>';
@@ -119,13 +131,20 @@ function vPacks() {
    ${card('super', 'Superpack', 'Todo lo que está disponible ahora (' + ITEMS.length + ' piezas)', superPrice(), lp, ITEMS.length > 0)}</div>`;
 }
 
+/* ===== Advertencia antes del primer pago ===== */
+const kPrimer = () => 'pikazo_primer_pago_' + S.user;
+const vPrimer = () => `<div class="primer"><b>Antes de su primer pago</b><ul>
+  <li>Su banco puede pedirle un <b>código extra</b> para confirmar que es usted. Le puede llegar por WhatsApp, mensaje o la app de su banco.</li>
+  <li>A veces <b>tarda hasta 5 minutos</b>. Es normal: no cierre la página de pago mientras espera.</li>
+  <li>Es seguro. Escriba el código <b>solo en la página de pago que se abre desde aquí</b>. No se lo dé a nadie, ni a PIKAZO, y no pague por fuera de este portal.</li></ul></div>`;
+
 /* ===== Mi baúl ===== */
 function vBaul(solo) {   // solo: una compra (la pantalla de «Pago confirmado»)
   const cab = (solo ? '' : '<div class="hello"><h2>Mi baúl</h2><p>Sus compras en alta calidad.</p></div>') + `<div class="aviso"><b>Descargue y guarde sus archivos. A los ${DIAS_BAUL} días se borran de aquí.</b> Los días cuentan desde que paga, aunque la temporada ya haya terminado.</div>`;
   if (!COMPRAS) return cab + '<div class="empty">Cargando…</div>';
   const lista = COMPRAS.filter(c => solo ? c.codigo === solo : c.estado !== 'Cancelada');
   if (!lista.length) return cab + '<div class="empty">Todavía no tiene compras. Toque una pieza y páguela con tarjeta.</div>';
-  return cab + lista.map(c => {
+  const una = c => {
     const viva = c.estado === 'Pagado' && c.quedan >= 0, pronto = viva && c.quedan <= 5;
     const et = viva ? (c.quedan === 0 ? 'Se borra hoy' : c.quedan === 1 ? 'Queda 1 día' : 'Quedan ' + c.quedan + ' días') : c.estado === 'Pagado' ? 'Terminó' : esc(c.estado);
     return `<div class="bau"><div class="h"><b>${esc(c.codigo)} · ${Q(c.total)}</b><span class="q ${pronto ? 'y' : viva ? '' : 'g'}">${et}</span></div>
@@ -133,18 +152,21 @@ function vBaul(solo) {   // solo: una compra (la pantalla de «Pago confirmado»
       ${pronto ? '<div class="msgbox">Quedan pocos días. Descargue sus archivos y guárdelos en su celular o computadora.</div>' : ''}
       ${c.piezas.map(p => { const k = c.codigo + '|' + p.id; return `<div class="li">${foto(p.uri) ? `<img src="${foto(p.uri)}" alt="">` : viva ? '<div class="sin"></div>' : ''}<span>${esc(p.n)}<br><small class="meta">${esc(TIPO[p.t] || '')}</small></span>${viva ? `<button data-bajar="${esc(k)}" ${S.busy ? 'disabled' : ''}>${S.busy === k ? '<span id="avance">Preparando…</span>' : 'Descargar'}</button>` : ''}</div>`; }).join('')}
       ${c.link ? `<a class="btn gold" data-pagar href="${esc(c.link)}">Pagar con tarjeta</a><button class="btn ghost" data-revc="${esc(c.codigo)}">Ya pagué: revisar</button>` : c.estado === 'Pendiente' ? '<p class="note">PIKAZO le enviará el link de pago por WhatsApp.</p>' : ''}
+      ${c.estado === 'Pendiente' ? `<button class="quitar" data-borrar="${esc(c.codigo)}" ${S.busy ? 'disabled' : ''}>${S.busy === 'borrar ' + c.codigo ? 'Eliminando…' : 'Ya no lo quiero: eliminar'}</button>` : ''}
       ${c.estado === 'Pagado' && !viva ? '<p class="note">Los archivos de esta compra ya se borraron del portal.</p>' : ''}</div>`;
-  }).join('');
+  };
+  const deuda = lista.filter(c => c.estado === 'Pendiente'), pagadas = lista.filter(c => c.estado !== 'Pendiente');
+  return cab + pagadas.map(una).join('') + (deuda.length ? `<div class="hello"><h2>Sin pagar</h2><p>Páguelo o elimínelo. Si no hace nada, el link se cierra solo. Si su banco le pide un código, escríbalo solo en la página de pago.</p></div>` + deuda.map(una).join('') : '');
 }
 
 /* ===== Bienvenida y recorrido: 2 veces por cada pareja usuario + dispositivo ===== */
-const VECES = 2, NOV_ID = '1';   /* al cambiar NOVEDADES, subir NOV_ID: se muestran una vez a cada quien */
-const NOVEDADES = [['Mi baúl', 'Todo lo que compra queda guardado 30 días para descargarlo.'], ['Videos completos', 'Puede ver el video entero antes de comprarlo.']];
+const VECES = 2, NOV_ID = '2';   /* al cambiar NOVEDADES, subir NOV_ID: se muestran una vez a cada quien */
+const NOVEDADES = [['Pague con tarjeta', 'Un toque y se abre la página segura de pago.'], ['Carrito', 'Junte varias piezas y páguelas de una sola vez.'], ['Mi baúl', 'Lo que paga queda 30 días para descargarlo. Lo que no quiera pagar, lo elimina.']];
 const PASOS = [
   ['.rbar', 'Usted elige la fecha', 'Le mostramos cómo se verá su perfil desde hoy hasta el día que escoja. Puede cambiarla cuando quiera.'],
   ['.tabs', 'Sus redes en un solo lugar', 'Toque Instagram, Facebook, TikTok o WhatsApp para ver cómo quedaría cada una.'],
   ['.phone .grid [data-open], .phone [data-open]', 'Toque cualquier pieza', 'Se abre en grande. Ahí puede pagarla o juntarla con otras.'],
-  ['.bar .in', 'Pague en un toque', 'Aquí se suma lo que elige. Toque «Pagar con tarjeta» y se abre la página segura de pago.'],
+  ['.bar .in', 'Su carrito', 'Aquí se junta lo que agrega. Tóquelo para ver o quitar piezas, o pague todo en un toque.'],
   ['[data-tab="ba"]', 'Su baúl de compras', 'Lo que paga aparece aquí en alta calidad durante 30 días.']];
 function bienvenida() {
   const kT = 'pikazo_tour_' + S.user, kN = 'pikazo_nov_' + S.user, n = +(lee(kT) || 0);
@@ -201,7 +223,7 @@ function vMain() {
   return `<div class="rbar"><span>Viendo del <b>${fmt(S.hoy)}</b> al <b>${fmt(S.hasta)}</b></span><button data-cambiar>Cambiar fecha</button></div>
    <nav class="tabs">${T.map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>` + body;
 }
-function vBar() {
+function consejo() {   // qué le falta para el pack, o qué pack le sale mejor
   const n = S.sel.length, falta = packFalta(); let sub = '';
   if (falta.length) sub = 'Faltan: ' + falta.map(([t, k]) => k + ' ' + (k > 1 ? PLURAL[t] : TIPO[t].toLowerCase())).join(', ');
   else if (!S.pack && n >= 2) {
@@ -210,8 +232,14 @@ function vBar() {
     if (fit) sub = 'Con el ' + fit.n + ' pagaría ' + Q(fit.price) + ' (ahorra ' + Q(lp - fit.price) + ')';
     else if (superPrice() < lp) sub = 'El Superpack sale en ' + Q(superPrice());
   }
-  return `<div class="bar"><div class="in"><div class="tx"><b>${S.pack ? nomPack() + ' · ' : ''}${n} pieza${n === 1 ? '' : 's'} · ${Q(total())}</b><small>${sub || (n ? '&nbsp;' : 'Toque una pieza para elegirla')}</small></div>
-   <button class="go" data-req ${n && !falta.length ? '' : 'disabled'}>${ePagar()}</button></div></div>`;
+  return sub;
+}
+const piezas = n => n + ' pieza' + (n === 1 ? '' : 's');
+const ICONO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.7 12h11l2.3-8H6"/></svg>';
+function vBar() {
+  const n = S.sel.length, sub = consejo();
+  return `<div class="bar"><div class="in"><button class="tx" data-carro ${n || S.pack ? '' : 'disabled'} aria-label="Ver mi carrito, ${piezas(n)}"><span class="ico">${ICONO}${n ? `<i>${n}</i>` : ''}</span><span><b>${n ? (S.pack ? nomPack() + ' · ' : 'Carrito · ') + Q(total()) : 'Su carrito'}</b><small>${sub || (n ? 'Ver o quitar piezas' : 'Toque una pieza para agregarla')}</small></span></button>
+   <button class="go" data-req ${n && !packFalta().length ? '' : 'disabled'}>${ePagar()}</button></div></div>`;
 }
 const hoja = (h, etiqueta) => `<div class="ov" data-close><div class="sheet" data-stop role="dialog" aria-modal="true" aria-label="${etiqueta}">${h}</div></div>`;
 function vSheet() {
@@ -224,7 +252,9 @@ function vSheet() {
     const lista = `<h3>Su compra</h3><p class="meta">${nomPack() || 'Piezas sueltas'}</p>
      ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}</small></span></div>`).join('')}
      <div class="tot"><span>Total</span><span>${Q(S.sent ? S.totalSrv : total())}</span></div>`;
-    const pie = S.busy === 'enviar' ? `<div class="msgbox" role="status">${TARJETA ? 'Abriendo la página segura de pago… Los datos de su tarjeta los ve solo Recurrente, nunca PIKAZO.' : 'Enviando su pedido…'}</div><button class="btn gold" disabled>Un momento…</button>`
+    const pie = S.primer && S.busy === 'enviar' ? `${vPrimer()}<button class="btn gold" disabled>Preparando su pago…</button>`
+      : S.primer && S.sent && S.pagoUrl && !S.pagado ? `${vPrimer()}<a class="btn gold" data-pagar href="${esc(S.pagoUrl)}">Entendido, ir a pagar · ${Q(S.totalSrv)}</a><button class="btn ghost" data-close>Volver</button>`
+      : S.busy === 'enviar' ? `<div class="msgbox" role="status">${TARJETA ? 'Abriendo la página segura de pago… Los datos de su tarjeta los ve solo Recurrente, nunca PIKAZO. Si su banco le pide un código, es normal.' : 'Enviando su pedido…'}</div><button class="btn gold" disabled>Un momento…</button>`
       : !S.sent ? `${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-send ${S.busy ? 'disabled' : ''}>${ePagar()} · ${Q(total())}</button><button class="btn ghost" data-close>Volver</button>`
       : S.pagado ? `<div class="msgbox ok">✓ ¡Pago confirmado! Sus archivos de la solicitud ${esc(S.codigo)} ya están en «Mi baúl». Descárguelos y guárdelos.</div><button class="btn gold" data-irbaul>Ir a mi baúl</button>`
       : S.pagoUrl ? `<div class="msgbox ok">Al confirmarse el pago, sus archivos quedan en «Mi baúl» por ${DIAS_BAUL} días.</div>
@@ -233,6 +263,13 @@ function vSheet() {
       : `<div class="msgbox ok">✓ Solicitud ${esc(S.codigo)} enviada. PIKAZO le enviará el link de pago por WhatsApp. Al pagar, su compra aparece en «Mi baúl».</div><button class="btn" data-close>Cerrar</button>`;
     return hoja(lista + pie, 'Su compra');
   }
+  if (S.carro) {
+    const falta = packFalta().length > 0, sub = consejo();
+    return hoja(`<h3>Su carrito</h3><p class="meta">${S.pack ? nomPack() + ' · ' : ''}${piezas(S.sel.length)}</p>
+     ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}${S.pack ? '' : ' · ' + Q(PRECIO[BY[id].t])}</small></span><button class="quitar" data-sacar="${esc(id)}" aria-label="Quitar ${BY[id].n}">Quitar</button></div>`).join('')}
+     ${sub ? `<div class="msgbox">${sub}</div>` : ''}<div class="tot"><span>Total</span><span>${Q(total())}</span></div>
+     <button class="btn gold" data-req ${falta || !S.sel.length ? 'disabled' : ''}>${ePagar()} · ${Q(total())}</button><button class="btn ghost" data-close>Seguir viendo</button><button class="quitar" data-vaciar>Vaciar carrito</button>`, 'Su carrito');
+  }
   const i = BY[S.sheet]; if (!i) return '';
   const on = S.sel.includes(i.id), v = i.t === 'video';
   return hoja(`<h3>${i.n}</h3><p class="meta">${TIPO[i.t]} · ${Q(PRECIO[i.t])}</p>
@@ -240,9 +277,9 @@ function vSheet() {
      <p class="calidad">Vista previa en baja calidad. Al pagar descarga ${v ? 'el video en alta calidad y sin marca' : 'el archivo original en alta calidad, listo para publicar'}.</p>
      <button class="btn gold" data-only="${esc(i.id)}">${ePagar()} · ${Q(PRECIO[i.t])}</button>
      ${v ? `<button class="btn ghost" data-dlprev ${VID[i.id] ? '' : 'disabled'}>Descargar copia de prueba con marca de agua</button>` : ''}
-     <button class="btn ghost" data-toggle="${esc(i.id)}">${on ? 'Quitar de mi selección' : 'Juntar con otras piezas'}</button><button class="btn ghost" data-close>Cerrar</button>`, i.n);
+     <button class="btn ghost" data-toggle="${esc(i.id)}">${on ? 'Quitar del carrito' : 'Agregar al carrito'}</button><button class="btn ghost" data-close>Cerrar</button>`, i.n);
 }
-const abierta = () => !!(S.sheet || S.req || S.inst || S.archivo);
+const abierta = () => !!(S.sheet || S.req || S.carro || S.inst || S.archivo);
 const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function render() {
@@ -257,15 +294,13 @@ function render() {
   ubicar();
   if (abierta() && !(history.state && history.state.hoja)) history.pushState({ hoja: 1 }, '');   /* el botón Atrás cierra la hoja, no la app */
 }
-const cerrar = () => { S.sheet = null; S.req = false; S.inst = false; S.archivo = null; S.err = ''; };
+const cerrar = () => { S.sheet = null; S.req = false; S.carro = false; S.inst = false; S.archivo = null; S.err = ''; };
 addEventListener('popstate', () => { if (abierta()) ACC.close(); });
 
 /* ===== Acciones ===== */
 function salir() { const u = S.user; Object.assign(S, INICIO(), { user: u }); quita('pikazo_sesion'); ITEMS = []; BY = {}; IMG = {}; VID = {}; COMPRAS = null; CLIENT = vacio(); }
 function toggle(id) {
   const t = BY[id].t;
-  if (S.pack === 'super') { say('El Superpack ya incluye todo.'); return false; }
-  if (esVista()) { S.pack = null; say('Ahora elige piezas sueltas: el descuento es por la vista completa.'); }
   if (S.sel.includes(id)) { S.sel = S.sel.filter(x => x !== id); return true; }
   if (S.pack) {
     const p = PACKS[S.pack], max = p.slots[t] || 0;
@@ -275,9 +310,9 @@ function toggle(id) {
   S.sel.push(id); return true;
 }
 function setPack(k) {
-  if (S.pack === k) { S.pack = null; S.sel = []; return render(); }
-  S.pack = k; S.sel = k === 'super' ? ITEMS.map(i => i.id) : [];
-  if (k !== 'super') { S.tab = k === 'p1' ? 'tt' : 'ig'; scrollTo(0, 0); say(k === 'p1' ? 'Elija 1 video aquí y 3 imágenes en Instagram.' : 'Elija sus 5 historias.'); }
+  if (S.pack === k) { S.pack = null; guardarCarrito(); return render(); }   // sin el pack, las piezas quedan sueltas en el carrito
+  const c = {}; S.pack = k; S.sel = S.sel.filter(id => { const t = BY[id].t; c[t] = (c[t] || 0) + 1; return c[t] <= (PACKS[k].slots[t] || 0); }); guardarCarrito();
+  if (packFalta().length) { S.tab = k === 'p1' ? 'tt' : 'ig'; scrollTo(0, 0); say(k === 'p1' ? 'Elija 1 video aquí y 3 imágenes en Instagram.' : 'Elija sus 5 historias.'); }
   render();
 }
 async function entrar() {
@@ -299,7 +334,7 @@ async function verPerfil(guardada) {
   const r = await llamar('perfil', { hasta: h }); S.busy = '';
   if (!r) return;
   if (r.error) { S.err = r.error; return render(); }
-  TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null });
+  TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null }); leerCarrito();
   if (S.toca) { S.paso = 0; S.toca = false; }
   scrollTo(0, 0); render();
 }
@@ -310,23 +345,26 @@ async function abrirPieza(id) {
   if (r && /^data:video\/mp4;base64,[A-Za-z0-9+/=]+$/.test(r.uri || '')) { VID[id] = r.uri; if (S.sheet === id) render(); } else if (r) say(r.error || 'No se pudo cargar el video.');
 }
 const irA = u => location.assign(u);
-function pagarYa(o) { Object.assign(S, { sheet: null, req: true, sent: false, pagado: false, pagoUrl: '', err: '' }, o); if (S.busy) render(); else enviar(); }
+function pagarYa(o) { Object.assign(S, { sheet: null, carro: false, deCarro: !o.sel, req: true, sent: false, pagado: false, pagoUrl: '', err: '' }, o); if (S.busy) render(); else enviar(); }
 async function enviar() {
   if (S.busy) return;
-  S.err = ''; S.busy = 'enviar'; render();
+  S.err = ''; S.busy = 'enviar'; S.primer = TARJETA && !lee(kPrimer()); render();
   const r = await llamar('solicitar', { hasta: S.hasta, ids: S.sel, pack: S.pack || '' }, 45000); S.busy = '';
   if (!r) return;
   if (r.error) { S.err = r.error; return render(); }
   const url = /^https:\/\/[^\s"'<>]+$/.test(r.pago || '') ? r.pago : '';
   Object.assign(S, { sent: true, codigo: r.codigo, totalSrv: r.total, pagoUrl: url, pagado: !!r.pagado }); COMPRAS = null; render();
-  llamar('avisar', { codigo: r.codigo, tipo: r.pagado ? 'pago' : 'pedido' }, 60000, true);   // aparte: el aviso al celular de Pikazo no se espera
-  if (url && !r.pagado) { pon('pikazo_vuelta', S.hasta); sondear(r.codigo); irA(url); }   // misma pestaña: así ningún bloqueador de ventanas lo detiene
+  llamar('avisar', { codigo: r.codigo, tipo: r.pagado ? 'pago' : 'pedido' }, 60000, true);
+  if (S.deCarro) pon('pikazo_pagando', r.codigo);
+  if (r.pagado) yaPagado(r.codigo);   // aparte: el aviso al celular de Pikazo no se espera
+  if (url && !r.pagado && !S.primer) { pon('pikazo_vuelta', S.hasta); sondear(r.codigo); irA(url); }   // misma pestaña: así ningún bloqueador de ventanas lo detiene
 }
 /* ===== Pago con tarjeta: la app nunca decide si pagó; le pregunta al servidor, y el servidor le pregunta a Recurrente ===== */
 let sondeo = null;
 async function comprobar(codigo) {
   const r = await llamar('verificar', { codigo }, 30000);
   if (!r || r.error) return '';
+  if (r.estado === 'Pagado') yaPagado(codigo);
   if (r.estado === 'Pagado' && r.nuevo) llamar('avisar', { codigo, tipo: 'pago' }, 60000, true);
   return r.estado || '';
 }
@@ -372,6 +410,15 @@ async function cargarCompras() {
   for (const c of COMPRAS.filter(x => x.estado === 'Pendiente' && x.link).slice(0, 3)) { const e = await comprobar(c.codigo); if (e === 'Pagado' || e === 'Cancelada') cambio = true; }
   if (cambio) { const r2 = await llamar('compras'); if (r2 && !r2.error) { COMPRAS = r2.compras; if (S.tab === 'ba') render(); } }
 }
+async function eliminar(codigo) {
+  if (S.busy) return;
+  S.busy = 'borrar ' + codigo; render();
+  const r = await llamar('cancelar', { codigo }); S.busy = ''; if (!r) return;
+  if (r.error) { render(); return say(r.error); }
+  if (r.estado === 'Pagado') { if (r.nuevo) llamar('avisar', { codigo, tipo: 'pago' }, 60000, true); render(); say('Este pedido ya está pagado: queda en su baúl.'); return cargarCompras(); }
+  const c = (COMPRAS || []).find(x => x.codigo === codigo); if (c) c.estado = 'Cancelada';
+  render(); say('Pedido eliminado.');
+}
 const aBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 function entregar(f) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
@@ -404,19 +451,23 @@ const ACC = {
   tfin() { S.paso = null; scrollTo(0, 0); render(); },
   tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); },
   open: abrirPieza,
-  toggle(v) { if (toggle(v)) { S.sheet = null; render(); } },
+  toggle(v) { const habia = S.sel.includes(v); if (toggle(v)) { guardarCarrito(); S.sheet = null; render(); say(habia ? 'Se quitó del carrito.' : 'Agregado al carrito.'); } },
+  carro() { S.sheet = null; S.carro = true; render(); },
+  sacar(v) { toggle(v); guardarCarrito(); if (!S.sel.length) { S.pack = null; guardarCarrito(); cerrar(); } render(); },
+  vaciar() { S.sel = []; S.pack = null; guardarCarrito(); cerrar(); render(); say('Carrito vacío.'); },
+  borrar: eliminar,
   only(v) { pagarYa({ pack: null, sel: [v] }); },
   todo() { pagarYa({ pack: 'super', sel: ITEMS.map(i => i.id) }); },
   pack: setPack,
   view(v) { pagarYa({ pack: 'v_' + v, sel: ofT(...VISTA[v]) }); },
   req() { pagarYa({}); },
-  close() { if (S.busy === 'enviar') return; if (S.sent) { S.sel = []; S.pack = null; S.sent = false; S.pagado = false; S.pagoUrl = ''; clearInterval(sondeo); } cerrar(); render(); },
+  close() { if (S.busy === 'enviar') return; const compra = S.req; if (S.sent) { S.sent = false; S.pagado = false; S.pagoUrl = ''; clearInterval(sondeo); } cerrar(); if (compra) leerCarrito(); render(); },
   cambiar() { Object.assign(S, { hastaTmp: S.hasta, hasta: null, sel: [], pack: null, err: '' }); render(); },
   salir() { llamar('salir'); salir(); S.user = ''; scrollTo(0, 0); render(); },
   dlprev() { if (VID[S.sheet]) listo(new File([aBytes(VID[S.sheet].split(',')[1])], 'PIKAZO-vista-previa.mp4', { type: 'video/mp4' })); },
-  pagar() { pon('pikazo_vuelta', S.hasta || ''); if (S.sent) sondear(S.codigo); },
+  pagar() { if (S.primer) { pon(kPrimer(), 1); S.primer = false; } pon('pikazo_vuelta', S.hasta || ''); if (S.sent) sondear(S.codigo); },
   yapague() { revisarPago(true); },
-  irbaul() { S.sel = []; S.pack = null; S.sent = false; S.pagado = false; S.pagoUrl = ''; cerrar(); S.tab = 'ba'; scrollTo(0, 0); render(); cargarCompras(); },
+  irbaul() { S.sent = false; S.pagado = false; S.pagoUrl = ''; cerrar(); leerCarrito(); S.tab = 'ba'; scrollTo(0, 0); render(); cargarCompras(); },
   seguir() { S.retorno = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } S.tab = 'ig'; render(); retomar(); },
   rever() { volvioDePagar(); },
   async revc(cod) { if (await comprobar(cod) === 'Pagado') { say('Pago confirmado.'); cargarCompras(); } else say('Todavía no vemos su pago. Si ya pagó, espere unos segundos y toque de nuevo.'); },

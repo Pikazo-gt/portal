@@ -8,7 +8,7 @@ const TIPO = { perfil: 'Foto de perfil', imagen: 'Imagen', historia: 'Historia',
 const PRECIO_TXT = { precio_perfil: 'Foto de perfil (Q)', precio_imagen: 'Imagen (Q)', precio_historia: 'Historia (Q)', precio_video: 'Video (Q)', precio_portada: 'Portada destacada (Q)',
   pack1: 'Pack 1: 1 video + 3 imágenes (Q)', pack_historias: 'Pack Historias: 5 historias (Q)', desc_superpack: 'Descuento del Superpack (0.30 = 30 %)',
   desc_vista_3: 'Descuento «Adquirir esta vista», 3 a 5 piezas', desc_vista_6: 'Descuento «Adquirir esta vista», 6 a 9 piezas', desc_vista_10: 'Descuento «Adquirir esta vista», 10 o más' };
-const S = { token: '', tab: 'cli', R: null, cli: null, piezas: null, promos: null, clave: '', busy: '', prog: '', err: '', editPromo: null, nuevo: false };
+const S = { com: null, editTip: null, editProv: null, token: '', tab: 'cli', R: null, cli: null, piezas: null, promos: null, clave: '', busy: '', prog: '', err: '', editPromo: null, nuevo: false };
 const say = t => { $('aviso').innerHTML = `<div class="toast">${esc(t)}</div>`; clearTimeout(say.t); say.t = setTimeout(() => { $('aviso').innerHTML = ''; }, 3500); };
 try { S.token = sessionStorage.getItem('pikazo_admin') || ''; } catch (e) { S.token = ''; }
 if (!S.token) location.replace('./');
@@ -98,9 +98,56 @@ function vPromos() {
    <button class="btn gold" data-npromo>Agregar promo</button></div>`;
 }
 function render() {
-  $('tabs').innerHTML = [['cli', 'Clientes'], ['pre', 'Precios'], ['pro', 'Promos']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
-  $('app').innerHTML = S.tab === 'cli' ? vClientes() : S.tab === 'pre' ? vPrecios() : vPromos();
+  $('tabs').innerHTML = [['cli', 'Clientes'], ['com', 'Comunidad'], ['pre', 'Precios'], ['pro', 'Promos'], ['fun', 'Qué ofrecemos']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+  $('app').innerHTML = S.tab === 'cli' ? vClientes() : S.tab === 'com' ? vComunidad() : S.tab === 'fun' ? vFunciones() : S.tab === 'pre' ? vPrecios() : vPromos();
 }
+
+function vComunidad() {
+  if (!S.com) return '<div class="pn"><p class="m">Cargando…</p></div>';
+  const ET = { pendiente: '<span class="tag y">Por revisar</span>', aprobado: '<span class="tag">Publicado</span>', rechazado: '<span class="tag r">Rechazado</span>' };
+  const EP = { 'por confirmar': '<span class="tag y">Por confirmar</span>', verificado: '<span class="tag">Lo ven los clientes</span>', oculto: '<span class="tag r">Oculto</span>' };
+  const sel = (id, ops, v) => `<select id="${id}">${ops.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  if (S.editTip) return `<div class="pn"><button class="mini" data-comvolver>← Comunidad</button><h2 style="margin-top:12px">${S.editTip.id ? 'Cambiar tip' : 'Tip nuevo'}</h2>
+    ${v('t-tema', 'Tema', S.editTip.tema)}<label for="t-texto">Tip</label><textarea id="t-texto">${esc(S.editTip.texto)}</textarea>
+    <label for="t-estado">Estado</label>${sel('t-estado', ['pendiente', 'aprobado', 'rechazado'], S.editTip.estado)}
+    ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-gtip>Guardar tip</button></div>`;
+  if (S.editProv) return `<div class="pn"><button class="mini" data-comvolver>← Comunidad</button><h2 style="margin-top:12px">${S.editProv.id ? 'Cambiar proveedor' : 'Proveedor nuevo'}</h2>
+    ${v('v-nombre', 'Nombre', S.editProv.nombre)}${v('v-que', 'Qué vende', S.editProv.que)}${v('v-donde', 'Dónde o cómo entrega', S.editProv.donde)}${v('v-contacto', 'Contacto (lo ven los clientes)', S.editProv.contacto)}
+    <label for="v-estado">Estado</label>${sel('v-estado', ['por confirmar', 'verificado', 'oculto'], S.editProv.estado)}
+    <p class="m">Solo «verificado» lo ven los clientes, dentro de su portafolio.</p>
+    ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-gprov>Guardar proveedor</button></div>`;
+  const pend = S.com.tips.filter(t => t.estado === 'pendiente').length;
+  return `<div class="pn"><h2>Tips</h2><p class="m">${pend} por revisar. Los aprobados salen en la página y en el portafolio, sin nombre.</p>
+    ${S.com.tips.map((t, i) => `<div class="pz" style="grid-template-columns:1fr"><div><small class="m">${esc(t.tema)} · ${t.de === 'PIKAZO' ? 'escrito por nosotros' : 'propuesto por ' + esc(t.de)}</small> ${ET[t.estado] || ''}<p style="margin-top:4px">${esc(t.texto)}</p>
+     <div class="acc">${t.estado !== 'aprobado' ? `<button class="mini on" data-aprobar="${i}">Aprobar</button>` : ''}${t.estado !== 'rechazado' ? `<button class="mini dg" data-rechazar="${i}">Rechazar</button>` : ''}<button class="mini" data-etip="${i}">Cambiar</button></div></div></div>`).join('')}
+    <button class="btn gold" data-etip="n">Escribir un tip</button></div>
+   <div class="pn"><h2>Proveedores</h2><p class="m">Los de tus notas quedaron por confirmar. Marcá «verificado» solo los que ya revisaste.</p>
+    ${S.com.proveedores.map((p, i) => `<div class="cli"><span><b>${esc(p.nombre)}</b><small>${esc(p.que)}${p.donde ? ' · ' + esc(p.donde) : ''}</small><br>${EP[p.estado] || ''}</span></div><div class="acc" style="display:flex;margin-top:6px"><button class="mini" data-eprov="${i}">Cambiar</button></div>`).join('')}
+    <button class="btn gold" data-eprov="n">Agregar proveedor</button></div>`;
+}
+/* Lo que el sistema ya sabe hacer, con su nombre, para ofrecerlo a clientes */
+const FUNCIONES = [
+  ['Mi portafolio', 'El cliente ve sus piezas puestas como se verían en Instagram, Facebook, TikTok y WhatsApp antes de comprarlas.'],
+  ['Compra con tarjeta', 'Paga en un toque por Recurrente y el pago se confirma solo.'],
+  ['Carrito y packs', 'Junta piezas, arma Pack 1, Pack Historias, Superpack o «Adquirir esta vista» con descuento.'],
+  ['Mi baúl', 'Lo comprado queda 30 días para descargar en alta calidad.'],
+  ['Marca de agua en videos', 'La vista previa del video lleva la marca de PIKAZO hasta que lo paguen.'],
+  ['Temporadas', 'Cada pieza aparece y se oculta sola según su fecha (Navidad, clases, Día del Cariño).'],
+  ['App instalable', 'El portafolio se instala en Android y iPhone desde la web y se actualiza solo.'],
+  ['Avisos al celular', 'A PIKAZO le llega cada pedido y pago; al cliente, sus novedades.'],
+  ['Comunidad', 'Tips anónimos y proveedores revisados; el cliente puede proponer tips.'],
+  ['Carpeta del cliente', 'Las piezas se guardan en una carpeta de Drive, también en el Drive del cliente.'],
+  ['Panel de PIKAZO', 'Precios, existencias, promos, claves y subidas desde el celular.'],
+  ['Promos de temporada', 'Se cambian desde el panel y se ocultan solas al vencer.'],
+  ['WhatsApp directo', 'Cada botón abre el chat con el mensaje ya escrito.'],
+  ['Pedir código de cliente', 'Formulario en la página que manda la solicitud por WhatsApp.']];
+function vFunciones() {
+  return `<div class="pn"><h2>Qué podemos ofrecer</h2><p class="m">Solo para vos. Lo que ya funciona, con su nombre, para ofrecerlo o cotizarlo.</p>
+   ${FUNCIONES.map(f => `<div class="pz" style="grid-template-columns:1fr"><div><b>${esc(f[0])}</b><p class="m">${esc(f[1])}</p></div></div>`).join('')}
+   <h3>Propuestas sin activar</h3><p class="m">Puntos PIKAZO: 1 punto por cada Q100 comprados en la web, cada punto vale Q1. Falta que decidás cómo se canjean.</p></div>`;
+}
+async function cargarCom() { const r = await llamar('a_comunidad', {}); if (r && !r.error) S.com = r; else if (r) say(r.error); render(); }
+async function guardarTip(tip) { const r = await llamar('a_tip', { tip }); if (r && r.ok) { say('Tip guardado.'); S.editTip = null; cargarCom(); } else if (r) { S.err = r.error; render(); } }
 
 /* ===== Datos ===== */
 async function cargar() { const r = await llamar('a_resumen', {}); if (!r) return; if (r.error) return say(r.error); S.R = r; if (S.cli) S.cli = r.clientes.find(c => c.usuario === S.cli.usuario) || null; render(); }
@@ -144,7 +191,17 @@ function elegirArchivo(accept) { return new Promise(ok => { const i = document.c
 
 /* ===== Toques ===== */
 const ACC = {
-  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); },
+  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; S.editTip = null; S.editProv = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); if (k === 'com' && !S.com) cargarCom(); },
+  async aprobar(i) { await guardarTip(Object.assign({}, S.com.tips[+i], { estado: 'aprobado' })); },
+  async rechazar(i) { await guardarTip(Object.assign({}, S.com.tips[+i], { estado: 'rechazado' })); },
+  etip(i) { S.editTip = i === 'n' ? { tema: '', texto: '', estado: 'pendiente' } : Object.assign({}, S.com.tips[+i]); S.err = ''; render(); },
+  async gtip() { await guardarTip(Object.assign({}, S.editTip, { tema: val('t-tema'), texto: val('t-texto'), estado: val('t-estado') })); },
+  eprov(i) { S.editProv = i === 'n' ? { nombre: '', que: '', donde: '', contacto: '', estado: 'por confirmar' } : Object.assign({}, S.com.proveedores[+i]); S.err = ''; render(); },
+  async gprov() {
+    const prov = Object.assign({}, S.editProv, { nombre: val('v-nombre'), que: val('v-que'), donde: val('v-donde'), contacto: val('v-contacto'), estado: val('v-estado') });
+    const r = await llamar('a_proveedor', { prov }); if (r && r.ok) { say('Proveedor guardado.'); S.editProv = null; cargarCom(); } else if (r) { S.err = r.error; render(); }
+  },
+  comvolver() { S.editTip = null; S.editProv = null; S.err = ''; render(); },
   abrir(i) { S.cli = S.R.clientes[+i]; S.nuevo = false; S.clave = ''; S.prog = ''; S.err = ''; scrollTo(0, 0); render(); cargarPiezas(); },
   nuevo() { S.cli = null; S.nuevo = true; S.err = ''; render(); },
   volver() { S.cli = null; S.nuevo = false; S.clave = ''; S.err = ''; S.piezas = null; render(); },

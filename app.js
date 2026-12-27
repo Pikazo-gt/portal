@@ -18,9 +18,9 @@ function cargar(d) {
   PACKS = { p1: { n: 'Pack 1', d: '1 video + 3 imágenes', slots: { video: 1, imagen: 3 }, price: d.packs.p1 },
             p2: { n: 'Pack Historias', d: '5 historias', slots: { historia: 5 }, price: d.packs.p2 } };
   const c = d.cliente;
-  CLIENT = { nombre: esc(c.nombre), arroba: esc(c.arroba), wa: esc(c.wa), bio: esc(c.bio), frase: esc(c.frase), colores: c.colores.filter(x => /^#[0-9a-f]{6}$/i.test(x)) };
+  CLIENT = { raw: String(c.nombre || ''), nombre: esc(c.nombre), arroba: esc(c.arroba), wa: esc(c.wa), bio: esc(c.bio), frase: esc(c.frase), colores: c.colores.filter(x => /^#[0-9a-f]{6}$/i.test(x)) };
   IMG = {}; VID = {};
-  ITEMS = d.piezas.map(p => { IMG[p.id] = foto(p.uri); return { id: p.id, t: p.t, n: esc(p.n), short: esc(corto(p)), texto: esc(p.texto || p.n) }; });
+  ITEMS = d.piezas.map(p => { IMG[p.id] = foto(p.uri); return { id: p.id, t: p.t, n: esc(p.n), short: esc(corto(p)), texto: esc(p.texto || p.n), pr: typeof p.pr === 'number' && p.pr >= 0 ? p.pr : null }; });
   BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 }
 const ofT = (...ts) => ITEMS.filter(i => ts.includes(i.t)).map(i => i.id);
@@ -45,7 +45,8 @@ const hoyGT = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatem
 const day = s => Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000);
 const fmt = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m + '/' + y; };
 const addDays = (s, n) => new Date((day(s) + n) * 86400000).toISOString().slice(0, 10);
-const loose = ids => ids.reduce((a, id) => a + PRECIO[BY[id].t], 0);
+const precioDe = id => typeof BY[id].pr === 'number' ? BY[id].pr : PRECIO[BY[id].t];
+const loose = ids => ids.reduce((a, id) => a + precioDe(id), 0);   // pr: precio propio que PIKAZO le puso a la pieza
 const superPrice = () => Math.round(loose(ITEMS.map(i => i.id)) * (1 - DESC_SUPER) / 5) * 5;
 const descVista = n => (DESC_VISTA.find(x => n >= x[0]) || [0, 0])[1];
 const vistaPrice = tab => { const ids = ofT(...VISTA[tab]); return Math.round(loose(ids) * (1 - descVista(ids.length))); };
@@ -203,6 +204,58 @@ function vBaul(solo) {   // solo: una compra (la pantalla de «Pago confirmado»
   return cab + pagadas.map(una).join('') + (deuda.length ? `<div class="hello"><h2>Sin pagar</h2><p>Se puede pagar o eliminar; si no, el link se cierra solo. Si el banco pide un código, se escribe solo en la página de pago.</p></div>` + deuda.map(una).join('') : '');
 }
 
+/* ===== Mis pedidos: lo que pidió o cotizó, con el estado que PIKAZO va marcando ===== */
+let PEDIDOS = null;
+async function cargarPedidos() { const r = await llamar('pedidos', {}); PEDIDOS = r && Array.isArray(r.pedidos) ? r.pedidos : []; if (r && r.error) say(r.error); if (S.tab === 'pe') render(); }
+const PASOS_P = ['Recibido', 'En revisión', 'Cotización enviada', 'Aprobado', 'En proceso', 'Listo para entregar', 'Entregado'];
+function vPedidos() {
+  const l = PEDIDOS;
+  return `<div class="hello"><h2>Mis pedidos</h2><p>Cotice o pida lo que necesite: servicios digitales, página web, etiquetas, rótulos, impresos y gran formato. Si no encuentra su producto, también lo puede pedir.</p></div>
+   <div class="com"><button class="btn gold" data-cotizar>Hacer un pedido o cotización</button>
+   ${l === null ? '<p class="note">Cargando…</p>' : !l.length ? '<p class="note">Todavía no tiene pedidos.</p>' : l.map(p => { const i = PASOS_P.indexOf(p.estado), no = p.estado === 'No se puede hacer';
+     return `<div class="tipc"><small>${esc(p.id)} · ${esc(fmt(p.fecha))}</small><b style="display:block">${esc(p.tipo)}</b><p>${esc(p.detalle)}</p>
+      <div class="pasosp">${no ? '<span class="no">No se puede hacer</span>' : PASOS_P.map((x, k) => `<span class="${k <= i ? 'si' : ''}">${esc(x)}</span>`).join('')}</div>
+      ${p.precio !== '' ? `<p><b>Precio: ${Q(p.precio)}</b></p>` : ''}${p.nota ? `<p class="note">${esc(p.nota)}</p>` : ''}</div>`; }).join('')}</div>`;
+}
+async function subirArchivoPedido(f, avance) {
+  const ini = await llamar('p_subir_ini', { nombre: f.name, mime: f.type, tam: f.size });
+  if (!ini || ini.error) throw new Error(ini ? ini.error : 'Sin sesión.');
+  const partes = Math.ceil(f.size / ini.parte); let archivo = '';
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  for (let n = 0; n < partes; n++) {
+    const pedazo = new Uint8Array(await f.slice(n * ini.parte, Math.min(f.size, (n + 1) * ini.parte)).arrayBuffer());
+    let r = null; for (let k = 0; k < 3 && (!r || r.error); k++) r = await llamar('p_subir_parte', { sid: ini.sid, n, b64: b64(pedazo) }, 180000);
+    if (!r || r.error) throw new Error(r ? r.error : 'Sin sesión.');
+    if (r.archivo) archivo = r.archivo; avance('Subiendo ' + Math.round((n + 1) / partes * 100) + ' %');
+  }
+  return archivo;
+}
+async function enviarPedido(o) {   // lo llama la ventana de Cotizar
+  let archivo = '';
+  try { if (o.archivo) archivo = await subirArchivoPedido(o.archivo, o.avance); } catch (e) { return { error: e.message }; }
+  const r = await llamar('pedido', { tipo: o.tipo, detalle: o.detalle, archivo });
+  if (r && r.ok) { PEDIDOS = null; S.tab = 'pe'; render(); cargarPedidos(); }
+  return r || { error: 'Sin conexión.' };
+}
+
+/* ===== Comunidad: tips aprobados por PIKAZO (anónimos), proveedores verificados y un tip propio ===== */
+const COM = { tips: null, prov: null, enviado: false };
+async function cargarComunidad() {
+  if (COM.tips) return;
+  const [a, b] = await Promise.all([llamar('comunidad', {}), llamar('proveedores', {})]);
+  COM.tips = a && Array.isArray(a.tips) ? a.tips : []; COM.prov = b && Array.isArray(b.proveedores) ? b.proveedores : []; if (S.tab === 'co') render();
+}
+function vComunidad() {
+  const tips = COM.tips, prov = COM.prov;
+  return `<div class="hello"><h2>Comunidad</h2><p>Tips para vender más en redes y proveedores revisados por PIKAZO. Los tips son anónimos. Encontrará más en la página principal.</p></div>
+   <div class="com">${tips === null ? '<p class="note">Cargando…</p>' : tips.length ? tips.map(t => `<div class="tipc"><small>${esc(t.tema)}</small><p>${esc(t.texto)}</p></div>`).join('') : '<p class="note">Pronto habrá tips aquí.</p>'}
+   <h3>Proveedores</h3>${prov === null ? '' : prov.length ? prov.map(p => `<div class="tipc"><b>${esc(p.n)}</b><p>${esc(p.q)}${p.d ? '<br><small>' + esc(p.d) + '</small>' : ''}${p.c ? '<br><small>' + esc(p.c) + '</small>' : ''}</p></div>`).join('') : '<p class="note">PIKAZO está buscando proveedores de botellas, envases y materia prima.</p>'}
+   <h3>Comparta un tip</h3>${COM.enviado ? '<p class="note">Gracias. PIKAZO lo revisa y, si lo aprueba, sale sin su nombre.</p>' : `
+   <label for="tip-tema">Tema</label><input id="tip-tema" maxlength="40" placeholder="Ej. Fotos de producto">
+   <label for="tip-txt">Su tip</label><textarea id="tip-txt" maxlength="400" placeholder="Ej. Las etiquetas mate salen mejor en las fotos."></textarea>
+   <button class="btn" data-mandartip ${S.busy ? 'disabled' : ''}>${S.busy === 'tip' ? 'Enviando…' : 'Enviar a PIKAZO'}</button>`}</div>`;
+}
+
 /* ===== Bienvenida y recorrido: 2 veces por cada pareja usuario + dispositivo ===== */
 const VECES = 2, NOV_ID = '2';   /* al cambiar NOVEDADES, subir NOV_ID: se muestran una vez a cada quien */
 const NOVEDADES = [['Pago con tarjeta', 'Un toque y se abre la página segura de pago.'], ['Carrito', 'Para juntar varias piezas y pagarlas de una sola vez.'], ['Mi baúl', 'Lo comprado queda 30 días para descargar. Lo que ya no interesa se puede eliminar.']];
@@ -239,7 +292,7 @@ addEventListener('resize', ubicar);
 /* ===== Pantallas ===== */
 /* ===== Cabecera y pie: iguales a los de la página de PIKAZO (en la app instalada no hace falta el menú de la web) ===== */
 const WEB = '../', WA = 'https://wa.me/50230967362?text=';
-const MENU = [['servicios', 'Servicios'], ['planes', 'Planes'], ['promos', 'Promos'], ['trabajos', 'Trabajos'], ['grabar', 'Cómo grabar'], ['preguntas', 'Preguntas']];
+const MENU = [['servicios', 'Servicios'], ['talentos', 'Talentos'], ['planes', 'Planes'], ['promos', 'Promos'], ['trabajos', 'Trabajos'], ['grabar', 'Cómo grabar'], ['preguntas', 'Preguntas']];
 const vCab = () => { const app = instalada(); return `<div class="cab"><div class="in"><a href="${app ? './' : WEB}" aria-label="PIKAZO, ${app ? 'mi portafolio' : 'página principal'}"><img src="img/logo.svg" alt="PIKAZO · Publicidad Inteligente" width="49" height="46"></a>
   ${app ? '' : `<nav id="menu" aria-label="Secciones">${MENU.map(([k, n]) => `<a href="${WEB}#${k}">${n}</a>`).join('')}<a class="mio" href="./" aria-current="page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/></svg>Mi portafolio</a></nav>`}
   <a class="cot" href="${WA}${encodeURIComponent('Hola Pikazo, quiero cotizar contenido para mi negocio')}" target="_blank" rel="noopener noreferrer">Cotizar</a>
@@ -247,7 +300,7 @@ const vCab = () => { const app = instalada(); return `<div class="cab"><div clas
   ${S.logged && CLIENT.nombre ? `<div class="ribbon"><span>Portafolio de ${CLIENT.nombre}</span><button class="ayuda" data-tour aria-label="Ver el recorrido">?</button></div>` : ''}`; };
 let CAB = '';
 const vPieWeb = () => `<footer class="pw"><div class="in"><img src="img/logo-negativo.svg" alt="PIKAZO · Publicidad Inteligente" width="88" height="84"><div>WhatsApp <a href="${WA}${encodeURIComponent('Hola Pikazo')}" target="_blank" rel="noopener noreferrer">3096-7362</a><br><a href="https://www.facebook.com/Pikazo.gt" target="_blank" rel="noopener noreferrer">facebook.com/Pikazo.gt</a><br>Chiquimula, Guatemala</div>
-  <div>${instalada() ? '' : '<button data-inst>Instalar la app</button><br>'}<button data-buscar>Buscar actualizaciones</button><br>Versión ${esc(window.VERSION)}</div></div></footer>`;
+  <div>${instalada() ? '' : '<button data-inst>Agregar a la pantalla de inicio</button><br>'}<button data-buscar>Buscar actualizaciones</button><br>Versión ${esc(window.VERSION)}</div></div></footer>`;
 function vLogin() {
   return `<section class="ent"><div class="in"><div class="tx"><h1>Así quedarían <span>las redes</span></h1>
     <svg class="smile" viewBox="0 0 150 18" aria-hidden="true"><path d="M4 4Q75 26 146 4" fill="none" stroke="#FFD302" stroke-width="6" stroke-linecap="round"/></svg>
@@ -269,10 +322,12 @@ function vRango() {
    <p class="note">La fecha es obligatoria: define qué temporadas se muestran.</p></div></div>`;
 }
 function vMain() {
-  const T = [['ig', 'Instagram'], ['fb', 'Facebook'], ['tt', 'TikTok'], ['wa', 'WhatsApp'], ['pk', 'Packs'], ['ba', 'Mi baúl']];
+  const T = [['ig', 'Instagram'], ['fb', 'Facebook'], ['tt', 'TikTok'], ['wa', 'WhatsApp'], ['pk', 'Packs'], ['ba', 'Mi baúl'], ['pe', 'Mis pedidos'], ['co', 'Comunidad']];
   let body;
   if (S.tab === 'pk') body = vPacks();
   else if (S.tab === 'ba') body = vBaul();
+  else if (S.tab === 'co') body = vComunidad();
+  else if (S.tab === 'pe') body = vPedidos();
   else {
     const n = ofT(...VISTA[S.tab]).length, lp = loose(ofT(...VISTA[S.tab])), vp = vistaPrice(S.tab);
     body = `<div class="hello"><h2>Así se vería en ${RED[S.tab]}</h2><p>Cada pieza se puede tocar para verla en grande y pagarla.</p></div>
@@ -304,10 +359,10 @@ const hoja = (h, etiqueta) => `<div class="ov" data-close><div class="sheet" dat
 function vSheet() {
   if (S.avi && !S.inst) return vAvisos();
   if (S.archivo) return hoja(`<h3>El archivo está listo</h3><p class="meta">En el botón aparece «Guardar imagen», «Guardar video» o «Guardar en Archivos».</p><button class="btn gold" data-guardar>Guardar archivo</button><button class="btn ghost" data-close>Cerrar</button>`, 'Guardar archivo');
-  if (S.inst) return hoja(`<h3>Instalar la app en el celular</h3>${esIOS() ? `<p class="meta">En iPhone se hace desde Safari, en 3 pasos:</p><ul class="inst">
+  if (S.inst) return hoja(`<h3>Agregar PIKAZO a la pantalla de inicio</h3>${esIOS() ? `<p class="meta">En iPhone se hace desde Safari, en 3 pasos:</p><ul class="inst">
      <li><svg viewBox="0 0 24 24" fill="none" stroke="#201452" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg><span>Tocar el botón <b>Compartir</b> de Safari.</span></li>
      <li><svg viewBox="0 0 24 24" fill="none" stroke="#201452" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>Elegir <b>Agregar a inicio</b>.</span></li>
-     <li><img src="img/iso.svg" alt="" style="width:52px;height:52px"><span>Tocar <b>Agregar</b> y abrir PIKAZO desde la pantalla de inicio.</span></li></ul>` : `<p class="meta">En Chrome, tocar el menú ⋮ y elegir <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</p>`}<button class="btn" data-close>Entendido</button>`, 'Instalar la app');
+     <li><img src="img/iso.svg" alt="" style="width:52px;height:52px"><span>Tocar <b>Agregar</b> y abrir PIKAZO desde la pantalla de inicio.</span></li></ul>` : `<p class="meta">En Chrome, tocar el menú ⋮ y elegir <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</p>`}<button class="btn" data-close>Entendido</button>`, 'Pantalla de inicio');
   if (S.req) {
     const lista = `<h3>Compra</h3><p class="meta">${nomPack() || 'Piezas sueltas'}</p>
      ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}</small></span></div>`).join('')}
@@ -326,16 +381,16 @@ function vSheet() {
   if (S.carro) {
     const falta = packFalta().length > 0, sub = consejo();
     return hoja(`<h3>Carrito</h3><p class="meta">${S.pack ? nomPack() + ' · ' : ''}${piezas(S.sel.length)}</p>
-     ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}${S.pack ? '' : ' · ' + Q(PRECIO[BY[id].t])}</small></span><button class="quitar" data-sacar="${esc(id)}" aria-label="Quitar ${BY[id].n}">Quitar</button></div>`).join('')}
+     ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}${S.pack ? '' : ' · ' + Q(precioDe(id))}</small></span><button class="quitar" data-sacar="${esc(id)}" aria-label="Quitar ${BY[id].n}">Quitar</button></div>`).join('')}
      ${sub ? `<div class="msgbox">${sub}</div>` : ''}<div class="tot"><span>Total</span><span>${Q(total())}</span></div>
      <button class="btn gold" data-req ${falta || !S.sel.length ? 'disabled' : ''}>${ePagar()} · ${Q(total())}</button><button class="btn ghost" data-close>Seguir viendo</button><button class="quitar" data-vaciar>Vaciar carrito</button>`, 'Carrito');
   }
   const i = BY[S.sheet]; if (!i) return '';
   const on = S.sel.includes(i.id), v = i.t === 'video';
-  return hoja(`<h3>${i.n}</h3><p class="meta">${TIPO[i.t]} · ${Q(PRECIO[i.t])}</p>
+  return hoja(`<h3>${i.n}</h3><p class="meta">${TIPO[i.t]} · ${Q(precioDe(i.id))}</p>
      ${v ? (VID[i.id] ? `<video class="big" src="${VID[i.id]}" poster="${IMG[i.id]}" controls playsinline loop controlslist="nodownload noremoteplayback" disablepictureinpicture></video>` : `<img class="big" src="${IMG[i.id]}" alt=""><p class="calidad">Cargando el video…</p>`) : `<img class="big" src="${IMG[i.id]}" alt="${i.n}" draggable="false">`}
      <p class="calidad">Vista previa en baja calidad. Con el pago se descarga ${v ? 'el video en alta calidad y sin marca' : 'el archivo original en alta calidad, listo para publicar'}.</p>
-     <button class="btn gold" data-only="${esc(i.id)}">${ePagar()} · ${Q(PRECIO[i.t])}</button>
+     <button class="btn gold" data-only="${esc(i.id)}">${ePagar()} · ${Q(precioDe(i.id))}</button>
      ${v ? `<button class="btn ghost" data-dlprev ${VID[i.id] ? '' : 'disabled'}>Descargar copia de prueba con marca de agua</button>` : ''}
      <button class="btn ghost" data-toggle="${esc(i.id)}">${on ? 'Quitar del carrito' : 'Agregar al carrito'}</button><button class="btn ghost" data-close>Cerrar</button>`, i.n);
 }
@@ -346,8 +401,8 @@ function render() {
   document.body.classList.toggle('fuera', !S.logged || !!S.dueno);
   const cab = vCab(); if (cab !== CAB) { CAB = cab; $('hdr').innerHTML = cab; }
   const filas = [...document.querySelectorAll('.phone .row, .phone .st')].map(x => x.scrollLeft), hs = document.querySelector('.sheet'), hy = hs ? hs.scrollTop : 0;
-  const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Instalar la app</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
-  $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && S.tab !== 'ba' ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
+  const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Agregar a la pantalla de inicio</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
+  $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && !['ba', 'co', 'pe'].includes(S.tab) ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
   document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; });
   const h2 = document.querySelector('.sheet'); if (h2) h2.scrollTop = hy;
   document.body.style.overflow = abierta() ? 'hidden' : '';
@@ -359,7 +414,7 @@ const cerrar = () => { if (S.avi) { if (S.avi !== 'bloqueado') pon(kAvi(), Date.
 addEventListener('popstate', () => { if (abierta()) ACC.close(); });
 
 /* ===== Acciones ===== */
-function salir() { const u = S.user; Object.assign(S, INICIO(), { user: u }); quita('pikazo_sesion'); ITEMS = []; BY = {}; IMG = {}; VID = {}; COMPRAS = null; CLIENT = vacio(); }
+function salir() { const u = S.user; Object.assign(S, INICIO(), { user: u }); quita('pikazo_sesion'); ITEMS = []; BY = {}; IMG = {}; VID = {}; COMPRAS = null; CLIENT = vacio(); COM.tips = null; COM.prov = null; COM.enviado = false; }
 function toggle(id) {
   const t = BY[id].t;
   if (S.sel.includes(id)) { S.sel = S.sel.filter(x => x !== id); return true; }
@@ -382,6 +437,7 @@ async function entrar() {
   S.user = u; S.err = ''; S.busy = 'login'; render();
   const r = await llamar('login', { usuario: u, clave: c }); S.busy = '';
   if (!r || r.error) { S.err = r ? r.error : 'No se pudo entrar. Hay que intentar de nuevo.'; return render(); }
+  if (r.admin) { try { sessionStorage.setItem('pikazo_admin', r.token); } catch (e) { /* nada */ } S.user = ''; return location.assign('panel.html'); }   // PIKAZO entra a su panel
   Object.assign(S, { logged: true, token: r.token, hoy: r.hoy }); CLIENT.nombre = esc(r.nombre);
   pon('pikazo_sesion', JSON.stringify({ token: r.token, user: u, nombre: r.nombre }));
   bienvenida(); render();
@@ -512,7 +568,13 @@ const ACC = {
   tfin() { S.paso = null; scrollTo(0, 0); render(); setTimeout(ofrecerAvisos, 600); },
   avisi: activarAvisos, avino() { cerrar(); render(); }, avisos() { ofrecerAvisos(true); },
   duenofin() { S.dueno = ''; S.duenoOk = false; S.err = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } render(); },
-  tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); },
+  tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); if (v === 'co') cargarComunidad(); if (v === 'pe') cargarPedidos(); },
+  async mandartip() {
+    const texto = ($('tip-txt') || {}).value || '', tema = ($('tip-tema') || {}).value || '';
+    if (texto.trim().length < 15) return say('El tip es muy corto.');
+    S.busy = 'tip'; render(); const r = await llamar('tip', { texto, tema }); S.busy = '';
+    if (r && r.ok) { COM.enviado = true; say('Gracias. PIKAZO lo revisa antes de publicarlo.'); } else if (r) say(r.error); render();
+  },
   open: abrirPieza,
   toggle(v) { const habia = S.sel.includes(v); if (toggle(v)) { guardarCarrito(); S.sheet = null; render(); say(habia ? 'Se quitó del carrito.' : 'Agregado al carrito.'); } },
   carro() { S.sheet = null; S.carro = true; render(); },
@@ -535,6 +597,7 @@ const ACC = {
   rever() { volvioDePagar(); },
   async revc(cod) { if (await comprobar(cod) === 'Pagado') { say('Pago confirmado.'); cargarCompras(); } else say('El pago todavía no aparece. Si ya se hizo, puede tardar unos segundos.'); },
   bajar, buscar: () => buscar(true),
+  cotizar() { if (window.Cotizar) window.Cotizar.abrir({ portal: true, cliente: CLIENT.raw, enviar: enviarPedido }); else say('No se pudo abrir. Puede escribirnos al 3096-7362.'); },
   async guardar() { try { await navigator.share({ files: [S.archivo] }); cerrar(); render(); } catch (e) { if (e.name !== 'AbortError') entregar(S.archivo); } },
   async inst() { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; } else { S.avi = ''; S.inst = true; render(); } }
 };

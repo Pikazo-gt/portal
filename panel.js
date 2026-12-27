@@ -141,7 +141,7 @@ function vTalentos() {
     ${v('l-nombre', 'Nombre artístico', t.nombre)}${v('l-dedica', 'Título bajo su nombre', t.dedica)}
     <label>Secciones (puede marcar varias)</label><div class="acc" id="l-cats" style="flex-wrap:wrap">${(S.talCats || ['Anfitriones', 'Otro']).map(c => `<label style="display:inline-flex;gap:6px;align-items:center;margin:0 10px 6px 0"><input type="checkbox" value="${esc(c)}" ${String(t.categoria || '').split(',').map(x => x.trim()).indexOf(c) >= 0 ? 'checked' : ''}>${esc(c)}</label>`).join('')}</div>
     ${v('l-ins', 'Insignias (separadas por coma)', t.insignias)}
-    <label for="l-prop">Foto que usted le propone ${t.propuesta ? '(ya hay una; subir otra la cambia)' : ''}</label><input id="l-prop" type="file" accept="image/jpeg,image/png,image/webp"><p class="m">En su ficha, el talento elige si la aprueba o sube otra.</p><label for="l-serv">Servicios</label><textarea id="l-serv">${esc(t.servicios)}</textarea>
+    <label for="l-prop">Foto que usted le propone ${t.propuesta ? '(ya hay una; subir otra la cambia)' : ''}</label><input id="l-prop" type="file" accept="image/jpeg,image/png,image/webp"><p class="m">En su ficha, el talento elige si la aprueba o sube otra.</p><label for="l-serv">Servicios</label><textarea id="l-serv">${esc(t.servicios)}</textarea><label for="l-prec">Precios</label><textarea id="l-prec">${esc(t.precios)}</textarea>
     ${v('l-zona', 'Zona', t.zona)}${v('l-redes', 'Redes (enlaces)', t.redes)}${v('l-wa', 'WhatsApp (8 dígitos)', t.whatsapp)}
     ${v('l-furl', 'Foto de perfil desde un enlace (si no subió una)', t.foto_url)}${v('l-fsurl', 'Fotos de trabajos desde enlaces (hasta 3, separadas por espacio)', t.fotos_url)}
     <label for="l-nota">Nota (solo la ve usted)</label><textarea id="l-nota">${esc(t.nota)}</textarea>
@@ -275,7 +275,7 @@ const ACC = {
   async gtal() {
     const fp = $('l-prop') && $('l-prop').files[0]; let foto_propuesta = '';
     if (fp) { try { S.busy = 'tal'; render(); foto_propuesta = await subirFotoTal(fp); } catch (e) { S.busy = ''; S.err = e.message; return render(); } }
-    await guardarTal(Object.assign({}, S.editTal, { foto_propuesta, categoria: [...document.querySelectorAll('#l-cats input:checked')].map(c => c.value), insignias: val('l-ins'), nombre: val('l-nombre'), dedica: val('l-dedica'), servicios: val('l-serv'), zona: val('l-zona'), redes: val('l-redes'), whatsapp: val('l-wa'), foto_url: val('l-furl'), fotos_url: val('l-fsurl'), nota: val('l-nota'), estado: val('l-estado') })); },
+    await guardarTal(Object.assign({}, S.editTal, { foto_propuesta, categoria: [...document.querySelectorAll('#l-cats input:checked')].map(c => c.value), insignias: val('l-ins'), nombre: val('l-nombre'), dedica: val('l-dedica'), servicios: val('l-serv'), precios: val('l-prec'), zona: val('l-zona'), redes: val('l-redes'), whatsapp: val('l-wa'), foto_url: val('l-furl'), fotos_url: val('l-fsurl'), nota: val('l-nota'), estado: val('l-estado') })); },
   async talcopiar() { try { await navigator.clipboard.writeText(LINK_FICHA); say('Enlace copiado.'); } catch (e) { say('Mantenga presionado el enlace para copiarlo.'); } },
   comvolver() { S.editTip = null; S.editProv = null; S.err = ''; render(); },
   abrir(i) { S.cli = S.R.clientes[+i]; S.nuevo = false; S.clave = ''; S.prog = ''; S.err = ''; scrollTo(0, 0); render(); cargarPiezas(); },

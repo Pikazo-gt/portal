@@ -127,6 +127,7 @@ function vComunidad() {
 }
 /* Talentos: las fichas que llenan desde talento.html llegan «por revisar»; solo lo aprobado sale en la página */
 const LINK_FICHA = 'https://pikazo-gt.github.io/talento.html';
+const precioPk = q => { const m = S.talMg || { m: 0.30, iva: 0.12 }; return Math.ceil(Math.round(q * (1 + m.m) * (1 + m.iva) * 100) / 500) * 5; };
 const REG = [['invitacion', 'Invitación enviada'], ['ficha_enviada', 'Ficha enviada'], ['ficha_respondida', 'Ficha respondida'], ['foto_aprobada', 'Foto aprobada'], ['publicado', 'Perfil publicado']];
 function vTalentos() {
   if (!S.tal) return '<div class="pn"><p class="m">Cargando…</p></div>';
@@ -141,7 +142,9 @@ function vTalentos() {
     ${v('l-nombre', 'Nombre artístico', t.nombre)}${v('l-dedica', 'Título bajo su nombre', t.dedica)}
     <label>Secciones (puede marcar varias)</label><div class="acc" id="l-cats" style="flex-wrap:wrap">${(S.talCats || ['Anfitriones', 'Otro']).map(c => `<label style="display:inline-flex;gap:6px;align-items:center;margin:0 10px 6px 0"><input type="checkbox" value="${esc(c)}" ${String(t.categoria || '').split(',').map(x => x.trim()).indexOf(c) >= 0 ? 'checked' : ''}>${esc(c)}</label>`).join('')}</div>
     ${v('l-ins', 'Insignias (separadas por coma)', t.insignias)}
-    <label for="l-prop">Foto que usted le propone ${t.propuesta ? '(ya hay una; subir otra la cambia)' : ''}</label><input id="l-prop" type="file" accept="image/jpeg,image/png,image/webp"><p class="m">En su ficha, el talento elige si la aprueba o sube otra.</p><label for="l-serv">Servicios</label><textarea id="l-serv">${esc(t.servicios)}</textarea><label for="l-prec">Precios</label><textarea id="l-prec">${esc(t.precios)}</textarea>
+    <label for="l-prop">Foto que usted le propone ${t.propuesta ? '(ya hay una; subir otra la cambia)' : ''}</label><input id="l-prop" type="file" accept="image/jpeg,image/png,image/webp"><p class="m">En su ficha, el talento elige si la aprueba o sube otra.</p><label for="l-serv">Servicios</label><textarea id="l-serv">${esc(t.servicios)}</textarea><label>Servicios y precios del talento (el cliente ve el precio PIKAZO)</label>
+    ${(t.precios && t.precios.length ? t.precios : [{ s: '', q: '', u: '' }]).map((p, i) => `<div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:6px;margin-top:6px"><input id="l-ps-${i}" value="${esc(p.s)}" placeholder="Servicio"><input id="l-pq-${i}" value="${esc(p.q)}" inputmode="numeric" placeholder="Q del talento"><input id="l-pu-${i}" value="${esc(p.u)}" placeholder="Por (ej. evento)" style="grid-column:1/-1"></div><p class="m" style="margin:2px 0 0">${Number(p.q) > 0 ? 'Cliente ve: desde Q' + precioPk(Number(p.q)) : ''}</p>`).join('')}
+    <button class="mini" data-talmasp>+ Servicio</button>
     ${v('l-zona', 'Zona', t.zona)}${v('l-redes', 'Redes (enlaces)', t.redes)}${v('l-wa', 'WhatsApp (8 dígitos)', t.whatsapp)}
     ${v('l-furl', 'Foto de perfil desde un enlace (si no subió una)', t.foto_url)}${v('l-fsurl', 'Fotos de trabajos desde enlaces (hasta 3, separadas por espacio)', t.fotos_url)}
     <label for="l-nota">Nota (solo la ve usted)</label><textarea id="l-nota">${esc(t.nota)}</textarea>
@@ -151,12 +154,15 @@ function vTalentos() {
   const pend = S.tal.filter(t => t.estado === 'pendiente' || t.estado === 'borrador').length;
   return `<div class="pn"><h2>Ficha para sus talentos</h2><p class="m">Mándeles este enlace. Lo que llenen le llega aquí y no se publica hasta que lo apruebe.</p>
     <input readonly value="${LINK_FICHA}"><button class="mini" data-talcopiar>Copiar enlace</button></div>
+   <div class="pn"><h2>Precio PIKAZO</h2><p class="m">Precio que ve el cliente = precio del talento + margen PIKAZO + impuesto de la factura. <b>Provisional</b> hasta que lo decidás.</p>
+    <label for="mg-m">Margen PIKAZO (0.30 = 30 %)</label><input id="mg-m" value="${esc((S.talMg || {}).m)}" inputmode="decimal"><label for="mg-i">Impuesto de la factura (0.12 = 12 %)</label><input id="mg-i" value="${esc((S.talMg || {}).iva)}" inputmode="decimal">
+    <button class="mini on" data-talmg>Guardar</button></div>
    <div class="pn"><h2>Talentos</h2><p class="m">${pend} por revisar. Cada aprobado tiene su perfil para compartir.</p>
     ${S.tal.map((t, i) => `<div class="pz" style="grid-template-columns:${foto(t.vista) ? '64px ' : ''}1fr">${foto(t.vista) ? `<img src="${foto(t.vista)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:50%">` : ''}<div><b>${esc(t.nombre)}</b> ${ET[t.estado] || ''}<br><small class="m">${esc(t.dedica)}${t.categoria ? ' · ' + esc(t.categoria) : ''} · ${REG.filter(([k]) => (t.registro || {})[k]).length} de 5 pasos</small>
      <div class="acc">${t.estado !== 'aprobado' ? `<button class="mini on" data-talaprobar="${i}">Aprobar</button>` : `<a class="mini" href="${LINK_FICHA}?t=${encodeURIComponent(t.slug)}" target="_blank" rel="noopener">Ver perfil</a>`}${t.estado !== 'rechazado' ? `<button class="mini dg" data-talrechazar="${i}">Rechazar</button>` : ''}<button class="mini" data-etal="${i}">Revisar</button></div></div></div>`).join('') || '<p class="m">Todavía no hay fichas.</p>'}
     <button class="btn gold" data-etal="n">Agregar un talento</button></div>`;
 }
-async function cargarTal() { const r = await llamar('a_talentos', {}); if (r && !r.error) { S.tal = r.talentos; S.talCats = r.categorias; if (S.editTal && S.editTal.id) S.editTal = Object.assign({}, S.tal.find(x => x.id === S.editTal.id) || S.editTal); } else if (r) say(r.error); if (S.tab === 'tal') render(); }
+async function cargarTal() { const r = await llamar('a_talentos', {}); if (r && !r.error) { S.tal = r.talentos; S.talCats = r.categorias; S.talMg = r.margen; if (S.editTal && S.editTal.id) S.editTal = Object.assign({}, S.tal.find(x => x.id === S.editTal.id) || S.editTal); } else if (r) say(r.error); if (S.tab === 'tal') render(); }
 async function subirFotoTal(f) {   // la foto que PIKAZO le propone al talento (va a la carpeta «Talentos»)
   const ini = await llamar('t_subir_ini', { nombre: f.name, mime: f.type, tam: f.size }); if (!ini || ini.error) throw new Error(ini ? ini.error : 'Sin conexión.');
   for (let n = 0; n * ini.parte < f.size; n++) { const r = await llamar('t_subir_parte', { sid: ini.sid, n, b64: b64(new Uint8Array(await f.slice(n * ini.parte, Math.min(f.size, (n + 1) * ini.parte)).arrayBuffer())) }); if (!r || r.error) throw new Error(r ? r.error : 'Sin conexión.'); if (r.archivo) return r.archivo; }
@@ -266,16 +272,18 @@ const ACC = {
     const r = await llamar('a_proveedor', { prov }); if (r && r.ok) { say('Proveedor guardado.'); S.editProv = null; cargarCom(); } else if (r) { S.err = r.error; render(); }
   },
   etal(i) { S.editTal = i === 'n' ? { nombre: '', dedica: '', servicios: '', zona: '', redes: '', whatsapp: '', nota: '', estado: 'borrador', foto_url: '', fotos_url: '' } : Object.assign({}, S.tal[+i]); S.err = ''; scrollTo(0, 0); render(); },
-  talvolver() { S.editTal = null; S.err = ''; render(); },
+  talvolver() { S.editTal = null; S.talNueva = false; S.err = ''; render(); },
   async talaprobar(i) { await guardarTal(Object.assign({}, S.tal[+i], { estado: 'aprobado' })); },
   async talrechazar(i) { await guardarTal(Object.assign({}, S.tal[+i], { estado: 'rechazado' })); },
+  talmasp() { const ps = [...document.querySelectorAll('[id^=l-ps-]')].map(e => { const i = e.id.slice(5); return { s: val('l-ps-' + i), q: val('l-pq-' + i), u: val('l-pu-' + i) }; }); ps.push({ s: '', q: '', u: '' }); S.editTal = Object.assign({}, S.editTal, { precios: ps, nombre: val('l-nombre'), dedica: val('l-dedica'), servicios: val('l-serv') }); render(); },
+  async talmg() { const r = await llamar('a_tal_margen', { m: Number(val('mg-m').replace(',', '.')), iva: Number(val('mg-i').replace(',', '.')) }); if (r && r.ok) { S.talMg = r.margen; say('Margen guardado. Los precios de la página se actualizan solos.'); render(); } else if (r) say(r.error); },
   async talinv(x) { const r = await llamar('a_talento_paso', { id: S.editTal.id, paso: 'invitacion', quitar: x === 'q' }); if (r && r.ok) { say('Registro actualizado.'); cargarTal(); } else if (r) say(r.error); },
   async talficha() { const r = await llamar('a_talento_paso', { id: S.editTal.id, paso: 'ficha' }); if (!r || !r.token) { if (r) say(r.error); return; }
     const u = LINK_FICHA + '?f=' + r.token; try { await navigator.clipboard.writeText(u); say('Enlace de su ficha copiado. Quedó como «ficha enviada».'); } catch (e) { say('Enlace creado: cópielo del cuadro.'); } cargarTal(); },
   async gtal() {
     const fp = $('l-prop') && $('l-prop').files[0]; let foto_propuesta = '';
     if (fp) { try { S.busy = 'tal'; render(); foto_propuesta = await subirFotoTal(fp); } catch (e) { S.busy = ''; S.err = e.message; return render(); } }
-    await guardarTal(Object.assign({}, S.editTal, { foto_propuesta, categoria: [...document.querySelectorAll('#l-cats input:checked')].map(c => c.value), insignias: val('l-ins'), nombre: val('l-nombre'), dedica: val('l-dedica'), servicios: val('l-serv'), precios: val('l-prec'), zona: val('l-zona'), redes: val('l-redes'), whatsapp: val('l-wa'), foto_url: val('l-furl'), fotos_url: val('l-fsurl'), nota: val('l-nota'), estado: val('l-estado') })); },
+    await guardarTal(Object.assign({}, S.editTal, { foto_propuesta, categoria: [...document.querySelectorAll('#l-cats input:checked')].map(c => c.value), insignias: val('l-ins'), nombre: val('l-nombre'), dedica: val('l-dedica'), servicios: val('l-serv'), precios: [...document.querySelectorAll('[id^=l-ps-]')].map(e => { const i = e.id.slice(5); return { s: val('l-ps-' + i), q: Number(val('l-pq-' + i).replace(/[^\d]/g, '')), u: val('l-pu-' + i) }; }).filter(x => x.s && x.q > 0), zona: val('l-zona'), redes: val('l-redes'), whatsapp: val('l-wa'), foto_url: val('l-furl'), fotos_url: val('l-fsurl'), nota: val('l-nota'), estado: val('l-estado') })); },
   async talcopiar() { try { await navigator.clipboard.writeText(LINK_FICHA); say('Enlace copiado.'); } catch (e) { say('Mantenga presionado el enlace para copiarlo.'); } },
   comvolver() { S.editTip = null; S.editProv = null; S.err = ''; render(); },
   abrir(i) { S.cli = S.R.clientes[+i]; S.nuevo = false; S.clave = ''; S.prog = ''; S.err = ''; scrollTo(0, 0); render(); cargarPiezas(); },

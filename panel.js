@@ -8,7 +8,7 @@ const TIPO = { perfil: 'Foto de perfil', imagen: 'Imagen', historia: 'Historia',
 const PRECIO_TXT = { precio_perfil: 'Foto de perfil (Q)', precio_imagen: 'Imagen (Q)', precio_historia: 'Historia (Q)', precio_video: 'Video (Q)', precio_portada: 'Portada destacada (Q)',
   pack1: 'Pack 1: 1 video + 3 imágenes (Q)', pack_historias: 'Pack Historias: 5 historias (Q)', desc_superpack: 'Descuento del Superpack (0.30 = 30 %)',
   desc_vista_3: 'Descuento «Adquirir esta vista», 3 a 5 piezas', desc_vista_6: 'Descuento «Adquirir esta vista», 6 a 9 piezas', desc_vista_10: 'Descuento «Adquirir esta vista», 10 o más' };
-const S = { com: null, editTip: null, editProv: null, token: '', tab: 'cli', R: null, cli: null, piezas: null, promos: null, clave: '', busy: '', prog: '', err: '', editPromo: null, nuevo: false };
+const S = { ped: null, com: null, editTip: null, editProv: null, token: '', tab: 'ped', R: null, cli: null, piezas: null, promos: null, clave: '', busy: '', prog: '', err: '', editPromo: null, nuevo: false };
 const say = t => { $('aviso').innerHTML = `<div class="toast">${esc(t)}</div>`; clearTimeout(say.t); say.t = setTimeout(() => { $('aviso').innerHTML = ''; }, 3500); };
 try { S.token = sessionStorage.getItem('pikazo_admin') || ''; } catch (e) { S.token = ''; }
 if (!S.token) location.replace('./');
@@ -98,8 +98,8 @@ function vPromos() {
    <button class="btn gold" data-npromo>Agregar promo</button></div>`;
 }
 function render() {
-  $('tabs').innerHTML = [['cli', 'Clientes'], ['com', 'Comunidad'], ['pre', 'Precios'], ['pro', 'Promos'], ['fun', 'Qué ofrecemos']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
-  $('app').innerHTML = S.tab === 'cli' ? vClientes() : S.tab === 'com' ? vComunidad() : S.tab === 'fun' ? vFunciones() : S.tab === 'pre' ? vPrecios() : vPromos();
+  $('tabs').innerHTML = [['ped', 'Pedidos'], ['cli', 'Clientes'], ['com', 'Comunidad'], ['pre', 'Precios'], ['pro', 'Promos'], ['fun', 'Qué ofrecemos']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+  $('app').innerHTML = S.tab === 'ped' ? vPedidos() : S.tab === 'cli' ? vClientes() : S.tab === 'com' ? vComunidad() : S.tab === 'fun' ? vFunciones() : S.tab === 'pre' ? vPrecios() : vPromos();
 }
 
 function vComunidad() {
@@ -133,21 +133,37 @@ const FUNCIONES = [
   ['Mi baúl', 'Lo comprado queda 30 días para descargar en alta calidad.'],
   ['Marca de agua en videos', 'La vista previa del video lleva la marca de PIKAZO hasta que lo paguen.'],
   ['Temporadas', 'Cada pieza aparece y se oculta sola según su fecha (Navidad, clases, Día del Cariño).'],
-  ['App instalable', 'El portafolio se instala en Android y iPhone desde la web y se actualiza solo.'],
   ['Avisos al celular', 'A PIKAZO le llega cada pedido y pago; al cliente, sus novedades.'],
   ['Comunidad', 'Tips anónimos y proveedores revisados; el cliente puede proponer tips.'],
   ['Carpeta del cliente', 'Las piezas se guardan en una carpeta de Drive, también en el Drive del cliente.'],
-  ['Panel de PIKAZO', 'Precios, existencias, promos, claves y subidas desde el celular.'],
   ['Promos de temporada', 'Se cambian desde el panel y se ocultan solas al vencer.'],
   ['WhatsApp directo', 'Cada botón abre el chat con el mensaje ya escrito.'],
-  ['Pedir código de cliente', 'Formulario en la página que manda la solicitud por WhatsApp.']];
+  ['Pedir código de cliente', 'Formulario en la página que manda la solicitud por WhatsApp.'],
+  ['Cotizador', 'El cliente elige qué cotizar (redes, WhatsApp, web con sus funciones, etiquetas, rótulos; gran formato solo dentro del portafolio) y llega por WhatsApp.'],
+  ['Talentos', 'Personas que recomendamos (locución, fotografía, eventos, conducción), con su WhatsApp.']];
 function vFunciones() {
-  return `<div class="pn"><h2>Qué podemos ofrecer</h2><p class="m">Solo para vos. Lo que ya funciona, con su nombre, para ofrecerlo o cotizarlo.</p>
+  return `<div class="pn"><h2>Qué podemos ofrecer</h2><p class="m">Solo para vos. Lo que ya funciona, con su nombre, para ofrecerlo o cotizarlo. Tu panel no va en esta lista: es tuyo.</p>
    ${FUNCIONES.map(f => `<div class="pz" style="grid-template-columns:1fr"><div><b>${esc(f[0])}</b><p class="m">${esc(f[1])}</p></div></div>`).join('')}
-   <h3>Propuestas sin activar</h3><p class="m">Puntos PIKAZO: 1 punto por cada Q100 comprados en la web, cada punto vale Q1. Falta que decidás cómo se canjean.</p></div>`;
+   <h3>Propuestas sin activar</h3><p class="m">Puntos PIKAZO: 1 punto por cada Q100 completos comprados en la web; con 15 puntos, 1 imagen gratis. Sin activar.</p></div>`;
 }
 async function cargarCom() { const r = await llamar('a_comunidad', {}); if (r && !r.error) S.com = r; else if (r) say(r.error); render(); }
 async function guardarTip(tip) { const r = await llamar('a_tip', { tip }); if (r && r.ok) { say('Tip guardado.'); S.editTip = null; cargarCom(); } else if (r) { S.err = r.error; render(); } }
+
+const PASOS_PED = [['revisado', 'Revisado'], ['cotizado', 'Cotización enviada'], ['aprobado', 'Aprobó el cliente'], ['en_proceso', 'En proceso'], ['listo', 'Listo'], ['entregado', 'Entregado']];
+function vPedidos() {
+  if (!S.ped) return '<div class="pn"><p class="m">Cargando pedidos…</p></div>';
+  if (!S.ped.length) return '<div class="pn"><h2>Pedidos</h2><p class="m">Todavía no hay pedidos. Aquí caen los que hagan los clientes desde «Mis pedidos».</p></div>';
+  return `<div class="pn"><h2>Pedidos</h2><p class="m">Marcá cada paso: el cliente ve el estado al instante y le llega el aviso.</p></div>` + S.ped.map((p, i) => `<div class="pn">
+   <small class="m">${esc(p.id)} · ${esc(p.fecha)} · ${esc(p.nombre)}</small><h3 style="margin-top:4px">${esc(p.tipo)}</h3><p>${esc(p.detalle)}</p>
+   ${p.archivo ? `<p><a href="${esc(p.archivo)}" target="_blank" rel="noopener">Ver la foto o el video en Drive</a></p>` : ''}
+   <p class="m">El cliente ve: <b>${esc(p.estado)}</b></p>
+   <div class="acc"><button class="mini ${p.se_puede === 'si' ? 'on' : ''}" data-puede="${i}|si">Se puede</button><button class="mini dg ${p.se_puede === 'no' ? 'on' : ''}" data-puede="${i}|no">No se puede</button></div>
+   <div class="acc">${PASOS_PED.map(([k, n]) => `<button class="mini ${p[k] ? 'on' : ''}" data-marca="${i}|${k}">${p[k] ? '✓ ' : ''}${n}</button>`).join('')}</div>
+   <div class="fila" style="margin-top:8px"><input id="pp-${i}" value="${esc(p.precio)}" placeholder="Precio (Q)" inputmode="numeric" aria-label="Precio"><input id="pn-${i}" value="${esc(p.nota)}" placeholder="Nota para el cliente" aria-label="Nota"></div>
+   <button class="mini" style="margin-top:8px" data-gped="${i}">Guardar precio y nota</button></div>`).join('');
+}
+async function cargarPed() { const r = await llamar('a_pedidos', {}); if (r && !r.error) S.ped = r.pedidos; else if (r) say(r.error); if (S.tab === 'ped') render(); }
+async function guardarPed(p, cambios) { const r = await llamar('a_pedido', { id: p.id, cambios }); if (r && r.ok) { say('Ahora el cliente ve: ' + r.estado); cargarPed(); } else if (r) say(r.error); }
 
 /* ===== Datos ===== */
 async function cargar() { const r = await llamar('a_resumen', {}); if (!r) return; if (r.error) return say(r.error); S.R = r; if (S.cli) S.cli = r.clientes.find(c => c.usuario === S.cli.usuario) || null; render(); }
@@ -191,7 +207,10 @@ function elegirArchivo(accept) { return new Promise(ok => { const i = document.c
 
 /* ===== Toques ===== */
 const ACC = {
-  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; S.editTip = null; S.editProv = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); if (k === 'com' && !S.com) cargarCom(); },
+  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; S.editTip = null; S.editProv = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); if (k === 'com' && !S.com) cargarCom(); if (k === 'ped') cargarPed(); },
+  async marca(v) { const [i, k] = v.split('|'), p = S.ped[+i]; await guardarPed(p, { [k]: !p[k] }); },
+  async puede(v) { const [i, x] = v.split('|'), p = S.ped[+i]; await guardarPed(p, { se_puede: p.se_puede === x ? '' : x }); },
+  async gped(i) { const p = S.ped[+i]; await guardarPed(p, { precio: val('pp-' + i), nota: val('pn-' + i) }); },
   async aprobar(i) { await guardarTip(Object.assign({}, S.com.tips[+i], { estado: 'aprobado' })); },
   async rechazar(i) { await guardarTip(Object.assign({}, S.com.tips[+i], { estado: 'rechazado' })); },
   etip(i) { S.editTip = i === 'n' ? { tema: '', texto: '', estado: 'pendiente' } : Object.assign({}, S.com.tips[+i]); S.err = ''; render(); },
@@ -258,4 +277,4 @@ document.addEventListener('click', e => {
   const k = Object.keys(t.dataset).find(x => Object.prototype.hasOwnProperty.call(ACC, x)); ACC[k](t.dataset[k]);
 });
 $('salir').onclick = salir;
-render(); cargar();
+render(); cargar(); cargarPed();

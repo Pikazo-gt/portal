@@ -249,3 +249,5 @@ body.fuera{padding-bottom:0;background:var(--navy)}
 .tipc small{color:var(--mut);font-size:12px;font-weight:600}.tipc p{font-size:15px;margin-top:2px}
 .com label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .com input,.com textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff}.com textarea{min-height:80px}
+.pasosp{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.pasosp span{font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:#eceaf3;color:#8a86a3}
+.pasosp span.si{background:var(--navy);color:#fff}.pasosp span.no{background:#fde2e2;color:#9b1c1c}

@@ -18,7 +18,7 @@ function cargar(d) {
   PACKS = { p1: { n: 'Pack 1', d: '1 video + 3 imágenes', slots: { video: 1, imagen: 3 }, price: d.packs.p1 },
             p2: { n: 'Pack Historias', d: '5 historias', slots: { historia: 5 }, price: d.packs.p2 } };
   const c = d.cliente;
-  CLIENT = { nombre: esc(c.nombre), arroba: esc(c.arroba), wa: esc(c.wa), bio: esc(c.bio), frase: esc(c.frase), colores: c.colores.filter(x => /^#[0-9a-f]{6}$/i.test(x)) };
+  CLIENT = { raw: String(c.nombre || ''), nombre: esc(c.nombre), arroba: esc(c.arroba), wa: esc(c.wa), bio: esc(c.bio), frase: esc(c.frase), colores: c.colores.filter(x => /^#[0-9a-f]{6}$/i.test(x)) };
   IMG = {}; VID = {};
   ITEMS = d.piezas.map(p => { IMG[p.id] = foto(p.uri); return { id: p.id, t: p.t, n: esc(p.n), short: esc(corto(p)), texto: esc(p.texto || p.n), pr: typeof p.pr === 'number' && p.pr >= 0 ? p.pr : null }; });
   BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
@@ -204,6 +204,40 @@ function vBaul(solo) {   // solo: una compra (la pantalla de «Pago confirmado»
   return cab + pagadas.map(una).join('') + (deuda.length ? `<div class="hello"><h2>Sin pagar</h2><p>Se puede pagar o eliminar; si no, el link se cierra solo. Si el banco pide un código, se escribe solo en la página de pago.</p></div>` + deuda.map(una).join('') : '');
 }
 
+/* ===== Mis pedidos: lo que pidió o cotizó, con el estado que PIKAZO va marcando ===== */
+let PEDIDOS = null;
+async function cargarPedidos() { const r = await llamar('pedidos', {}); PEDIDOS = r && Array.isArray(r.pedidos) ? r.pedidos : []; if (r && r.error) say(r.error); if (S.tab === 'pe') render(); }
+const PASOS_P = ['Recibido', 'En revisión', 'Cotización enviada', 'Aprobado', 'En proceso', 'Listo para entregar', 'Entregado'];
+function vPedidos() {
+  const l = PEDIDOS;
+  return `<div class="hello"><h2>Mis pedidos</h2><p>Cotice o pida lo que necesite: servicios digitales, página web, etiquetas, rótulos, impresos y gran formato. Si no encuentra su producto, también lo puede pedir.</p></div>
+   <div class="com"><button class="btn gold" data-cotizar>Hacer un pedido o cotización</button>
+   ${l === null ? '<p class="note">Cargando…</p>' : !l.length ? '<p class="note">Todavía no tiene pedidos.</p>' : l.map(p => { const i = PASOS_P.indexOf(p.estado), no = p.estado === 'No se puede hacer';
+     return `<div class="tipc"><small>${esc(p.id)} · ${esc(fmt(p.fecha))}</small><b style="display:block">${esc(p.tipo)}</b><p>${esc(p.detalle)}</p>
+      <div class="pasosp">${no ? '<span class="no">No se puede hacer</span>' : PASOS_P.map((x, k) => `<span class="${k <= i ? 'si' : ''}">${esc(x)}</span>`).join('')}</div>
+      ${p.precio !== '' ? `<p><b>Precio: ${Q(p.precio)}</b></p>` : ''}${p.nota ? `<p class="note">${esc(p.nota)}</p>` : ''}</div>`; }).join('')}</div>`;
+}
+async function subirArchivoPedido(f, avance) {
+  const ini = await llamar('p_subir_ini', { nombre: f.name, mime: f.type, tam: f.size });
+  if (!ini || ini.error) throw new Error(ini ? ini.error : 'Sin sesión.');
+  const partes = Math.ceil(f.size / ini.parte); let archivo = '';
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  for (let n = 0; n < partes; n++) {
+    const pedazo = new Uint8Array(await f.slice(n * ini.parte, Math.min(f.size, (n + 1) * ini.parte)).arrayBuffer());
+    let r = null; for (let k = 0; k < 3 && (!r || r.error); k++) r = await llamar('p_subir_parte', { sid: ini.sid, n, b64: b64(pedazo) }, 180000);
+    if (!r || r.error) throw new Error(r ? r.error : 'Sin sesión.');
+    if (r.archivo) archivo = r.archivo; avance('Subiendo ' + Math.round((n + 1) / partes * 100) + ' %');
+  }
+  return archivo;
+}
+async function enviarPedido(o) {   // lo llama la ventana de Cotizar
+  let archivo = '';
+  try { if (o.archivo) archivo = await subirArchivoPedido(o.archivo, o.avance); } catch (e) { return { error: e.message }; }
+  const r = await llamar('pedido', { tipo: o.tipo, detalle: o.detalle, archivo });
+  if (r && r.ok) { PEDIDOS = null; S.tab = 'pe'; render(); cargarPedidos(); }
+  return r || { error: 'Sin conexión.' };
+}
+
 /* ===== Comunidad: tips aprobados por PIKAZO (anónimos), proveedores verificados y un tip propio ===== */
 const COM = { tips: null, prov: null, enviado: false };
 async function cargarComunidad() {
@@ -213,12 +247,12 @@ async function cargarComunidad() {
 }
 function vComunidad() {
   const tips = COM.tips, prov = COM.prov;
-  return `<div class="hello"><h2>Comunidad</h2><p>Tips para vender más en redes y proveedores revisados por PIKAZO. Los tips son anónimos.</p></div>
+  return `<div class="hello"><h2>Comunidad</h2><p>Tips para vender más en redes y proveedores revisados por PIKAZO. Los tips son anónimos. Encontrará más en la página principal.</p></div>
    <div class="com">${tips === null ? '<p class="note">Cargando…</p>' : tips.length ? tips.map(t => `<div class="tipc"><small>${esc(t.tema)}</small><p>${esc(t.texto)}</p></div>`).join('') : '<p class="note">Pronto habrá tips aquí.</p>'}
-   <h3>Proveedores</h3>${prov === null ? '' : prov.length ? prov.map(p => `<div class="tipc"><b>${esc(p.n)}</b><p>${esc(p.q)}${p.d ? '<br><small>' + esc(p.d) + '</small>' : ''}${p.c ? '<br><small>' + esc(p.c) + '</small>' : ''}</p></div>`).join('') : '<p class="note">PIKAZO está revisando proveedores de empaques, botellas y etiquetas.</p>'}
-   <h3>Compartir un tip</h3>${COM.enviado ? '<p class="note">Gracias. PIKAZO lo revisa y, si lo aprueba, sale sin tu nombre.</p>' : `
+   <h3>Proveedores</h3>${prov === null ? '' : prov.length ? prov.map(p => `<div class="tipc"><b>${esc(p.n)}</b><p>${esc(p.q)}${p.d ? '<br><small>' + esc(p.d) + '</small>' : ''}${p.c ? '<br><small>' + esc(p.c) + '</small>' : ''}</p></div>`).join('') : '<p class="note">PIKAZO está buscando proveedores de botellas, envases y materia prima.</p>'}
+   <h3>Comparta un tip</h3>${COM.enviado ? '<p class="note">Gracias. PIKAZO lo revisa y, si lo aprueba, sale sin su nombre.</p>' : `
    <label for="tip-tema">Tema</label><input id="tip-tema" maxlength="40" placeholder="Ej. Fotos de producto">
-   <label for="tip-txt">Tu tip</label><textarea id="tip-txt" maxlength="400" placeholder="Ej. Las etiquetas mate salen mejor en las fotos."></textarea>
+   <label for="tip-txt">Su tip</label><textarea id="tip-txt" maxlength="400" placeholder="Ej. Las etiquetas mate salen mejor en las fotos."></textarea>
    <button class="btn" data-mandartip ${S.busy ? 'disabled' : ''}>${S.busy === 'tip' ? 'Enviando…' : 'Enviar a PIKAZO'}</button>`}</div>`;
 }
 
@@ -288,11 +322,12 @@ function vRango() {
    <p class="note">La fecha es obligatoria: define qué temporadas se muestran.</p></div></div>`;
 }
 function vMain() {
-  const T = [['ig', 'Instagram'], ['fb', 'Facebook'], ['tt', 'TikTok'], ['wa', 'WhatsApp'], ['pk', 'Packs'], ['ba', 'Mi baúl'], ['co', 'Comunidad']];
+  const T = [['ig', 'Instagram'], ['fb', 'Facebook'], ['tt', 'TikTok'], ['wa', 'WhatsApp'], ['pk', 'Packs'], ['ba', 'Mi baúl'], ['pe', 'Mis pedidos'], ['co', 'Comunidad']];
   let body;
   if (S.tab === 'pk') body = vPacks();
   else if (S.tab === 'ba') body = vBaul();
   else if (S.tab === 'co') body = vComunidad();
+  else if (S.tab === 'pe') body = vPedidos();
   else {
     const n = ofT(...VISTA[S.tab]).length, lp = loose(ofT(...VISTA[S.tab])), vp = vistaPrice(S.tab);
     body = `<div class="hello"><h2>Así se vería en ${RED[S.tab]}</h2><p>Cada pieza se puede tocar para verla en grande y pagarla.</p></div>
@@ -367,7 +402,7 @@ function render() {
   const cab = vCab(); if (cab !== CAB) { CAB = cab; $('hdr').innerHTML = cab; }
   const filas = [...document.querySelectorAll('.phone .row, .phone .st')].map(x => x.scrollLeft), hs = document.querySelector('.sheet'), hy = hs ? hs.scrollTop : 0;
   const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Instalar la app</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
-  $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && S.tab !== 'ba' && S.tab !== 'co' ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
+  $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && !['ba', 'co', 'pe'].includes(S.tab) ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
   document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; });
   const h2 = document.querySelector('.sheet'); if (h2) h2.scrollTop = hy;
   document.body.style.overflow = abierta() ? 'hidden' : '';
@@ -533,7 +568,7 @@ const ACC = {
   tfin() { S.paso = null; scrollTo(0, 0); render(); setTimeout(ofrecerAvisos, 600); },
   avisi: activarAvisos, avino() { cerrar(); render(); }, avisos() { ofrecerAvisos(true); },
   duenofin() { S.dueno = ''; S.duenoOk = false; S.err = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } render(); },
-  tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); if (v === 'co') cargarComunidad(); },
+  tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); if (v === 'co') cargarComunidad(); if (v === 'pe') cargarPedidos(); },
   async mandartip() {
     const texto = ($('tip-txt') || {}).value || '', tema = ($('tip-tema') || {}).value || '';
     if (texto.trim().length < 15) return say('El tip es muy corto.');
@@ -562,6 +597,7 @@ const ACC = {
   rever() { volvioDePagar(); },
   async revc(cod) { if (await comprobar(cod) === 'Pagado') { say('Pago confirmado.'); cargarCompras(); } else say('El pago todavía no aparece. Si ya se hizo, puede tardar unos segundos.'); },
   bajar, buscar: () => buscar(true),
+  cotizar() { if (window.Cotizar) window.Cotizar.abrir({ portal: true, cliente: CLIENT.raw, enviar: enviarPedido }); else say('No se pudo abrir. Puede escribirnos al 3096-7362.'); },
   async guardar() { try { await navigator.share({ files: [S.archivo] }); cerrar(); render(); } catch (e) { if (e.name !== 'AbortError') entregar(S.archivo); } },
   async inst() { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; } else { S.avi = ''; S.inst = true; render(); } }
 };

@@ -8,7 +8,7 @@ const TIPO = { perfil: 'Foto de perfil', imagen: 'Imagen', historia: 'Historia',
 const PRECIO_TXT = { precio_perfil: 'Foto de perfil (Q)', precio_imagen: 'Imagen (Q)', precio_historia: 'Historia (Q)', precio_video: 'Video (Q)', precio_portada: 'Portada destacada (Q)',
   pack1: 'Pack 1: 1 video + 3 imágenes (Q)', pack_historias: 'Pack Historias: 5 historias (Q)', desc_superpack: 'Descuento del Superpack (0.30 = 30 %)',
   desc_vista_3: 'Descuento «Adquirir esta vista», 3 a 5 piezas', desc_vista_6: 'Descuento «Adquirir esta vista», 6 a 9 piezas', desc_vista_10: 'Descuento «Adquirir esta vista», 10 o más' };
-const S = { ped: null, com: null, editTip: null, editProv: null, token: '', tab: 'ped', R: null, cli: null, piezas: null, promos: null, clave: '', busy: '', prog: '', err: '', editPromo: null, nuevo: false };
+const S = { tal: null, editTal: null, ped: null, com: null, editTip: null, editProv: null, token: '', tab: 'ped', R: null, cli: null, piezas: null, promos: null, clave: '', busy: '', prog: '', err: '', editPromo: null, nuevo: false };
 const say = t => { $('aviso').innerHTML = `<div class="toast">${esc(t)}</div>`; clearTimeout(say.t); say.t = setTimeout(() => { $('aviso').innerHTML = ''; }, 3500); };
 try { S.token = sessionStorage.getItem('pikazo_admin') || ''; } catch (e) { S.token = ''; }
 if (!S.token) location.replace('./');
@@ -98,8 +98,8 @@ function vPromos() {
    <button class="btn gold" data-npromo>Agregar promo</button></div>`;
 }
 function render() {
-  $('tabs').innerHTML = [['ped', 'Pedidos'], ['cli', 'Clientes'], ['com', 'Comunidad'], ['pre', 'Precios'], ['pro', 'Promos'], ['web', 'Cotizar web']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
-  $('app').innerHTML = S.tab === 'ped' ? vPedidos() : S.tab === 'cli' ? vClientes() : S.tab === 'com' ? vComunidad() : S.tab === 'web' ? vWeb() : S.tab === 'pre' ? vPrecios() : vPromos();
+  $('tabs').innerHTML = [['ped', 'Pedidos'], ['cli', 'Clientes'], ['com', 'Comunidad'], ['tal', 'Talentos'], ['pre', 'Precios'], ['pro', 'Promos'], ['web', 'Cotizar web']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+  $('app').innerHTML = S.tab === 'ped' ? vPedidos() : S.tab === 'cli' ? vClientes() : S.tab === 'com' ? vComunidad() : S.tab === 'tal' ? vTalentos() : S.tab === 'web' ? vWeb() : S.tab === 'pre' ? vPrecios() : vPromos();
 }
 
 function vComunidad() {
@@ -125,6 +125,36 @@ function vComunidad() {
     ${S.com.proveedores.map((p, i) => `<div class="cli"><span><b>${esc(p.nombre)}</b><small>${esc(p.que)}${p.donde ? ' · ' + esc(p.donde) : ''}</small><br>${EP[p.estado] || ''}</span></div><div class="acc" style="display:flex;margin-top:6px"><button class="mini" data-eprov="${i}">Cambiar</button></div>`).join('')}
     <button class="btn gold" data-eprov="n">Agregar proveedor</button></div>`;
 }
+/* Talentos: las fichas que llenan desde talento.html llegan «por revisar»; solo lo aprobado sale en la página */
+const LINK_FICHA = 'https://pikazo-gt.github.io/talento.html';
+function vTalentos() {
+  if (!S.tal) return '<div class="pn"><p class="m">Cargando…</p></div>';
+  const ET = { pendiente: '<span class="tag y">Por revisar</span>', borrador: '<span class="tag y">Borrador</span>', aprobado: '<span class="tag">Publicado</span>', rechazado: '<span class="tag r">Rechazado</span>' };
+  const sel = (id, ops, val0) => `<select id="${id}">${ops.map(o => `<option ${o === val0 ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  if (S.editTal) { const t = S.editTal; return `<div class="pn"><button class="mini" data-talvolver>← Talentos</button><h2 style="margin-top:12px">${t.id ? esc(t.nombre) : 'Talento nuevo'}</h2>
+    ${foto(t.vista) ? `<img src="${foto(t.vista)}" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:50%">` : ''}
+    ${(t.fotos || []).length ? `<p class="m">Fotos en Drive: ${t.fotos.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">${i ? 'trabajo ' + i : 'perfil'}</a>`).join(' · ')}</p>` : ''}
+    ${v('l-nombre', 'Nombre artístico', t.nombre)}${v('l-dedica', 'A qué se dedica', t.dedica)}<label for="l-serv">Servicios</label><textarea id="l-serv">${esc(t.servicios)}</textarea>
+    ${v('l-zona', 'Zona', t.zona)}${v('l-redes', 'Redes (enlaces)', t.redes)}${v('l-wa', 'WhatsApp (8 dígitos)', t.whatsapp)}
+    ${v('l-furl', 'Foto de perfil desde un enlace (si no subió una)', t.foto_url)}${v('l-fsurl', 'Fotos de trabajos desde enlaces (hasta 3, separadas por espacio)', t.fotos_url)}
+    <label for="l-nota">Nota (solo la ve usted)</label><textarea id="l-nota">${esc(t.nota)}</textarea>
+    <label for="l-estado">Estado</label>${sel('l-estado', ['pendiente', 'borrador', 'aprobado', 'rechazado'], t.estado)}
+    <p class="m">Al aprobar, sus fotos quedan visibles en la página. Si después lo rechaza, vuelven a ser privadas.</p>
+    ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}<button class="btn gold" data-gtal ${S.busy === 'tal' ? 'disabled' : ''}>${S.busy === 'tal' ? 'Guardando…' : 'Guardar'}</button></div>`; }
+  const pend = S.tal.filter(t => t.estado === 'pendiente' || t.estado === 'borrador').length;
+  return `<div class="pn"><h2>Ficha para sus talentos</h2><p class="m">Mándeles este enlace. Lo que llenen le llega aquí y no se publica hasta que lo apruebe.</p>
+    <input readonly value="${LINK_FICHA}"><button class="mini" data-talcopiar>Copiar enlace</button></div>
+   <div class="pn"><h2>Talentos</h2><p class="m">${pend} por revisar. Cada aprobado tiene su perfil para compartir.</p>
+    ${S.tal.map((t, i) => `<div class="pz" style="grid-template-columns:${foto(t.vista) ? '64px ' : ''}1fr">${foto(t.vista) ? `<img src="${foto(t.vista)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:50%">` : ''}<div><b>${esc(t.nombre)}</b> ${ET[t.estado] || ''}<br><small class="m">${esc(t.dedica)}${t.origen === 'formulario' ? ' · llenó la ficha' : ' · cargado por PIKAZO'}</small>
+     <div class="acc">${t.estado !== 'aprobado' ? `<button class="mini on" data-talaprobar="${i}">Aprobar</button>` : `<a class="mini" href="${LINK_FICHA}?t=${encodeURIComponent(t.slug)}" target="_blank" rel="noopener">Ver perfil</a>`}${t.estado !== 'rechazado' ? `<button class="mini dg" data-talrechazar="${i}">Rechazar</button>` : ''}<button class="mini" data-etal="${i}">Revisar</button></div></div></div>`).join('') || '<p class="m">Todavía no hay fichas.</p>'}
+    <button class="btn gold" data-etal="n">Agregar un talento</button></div>`;
+}
+async function cargarTal() { const r = await llamar('a_talentos', {}); if (r && !r.error) S.tal = r.talentos; else if (r) say(r.error); if (S.tab === 'tal') render(); }
+async function guardarTal(t) {
+  S.busy = 'tal'; S.err = ''; render(); const r = await llamar('a_talento', { talento: t }, 120000); S.busy = '';
+  if (r && r.ok) { say(r.sinFoto ? 'Guardado, pero no se pudo traer la foto del enlace.' : 'Talento guardado.'); S.editTal = null; cargarTal(); } else if (r) { S.err = r.error; render(); }
+}
+
 /* Cotizar página web: la base y cada función con su ícono y precio, tal como las ve el cliente en «Cotizar» */
 const ICONOS_WEB = ['catalogo', 'galeria', 'carrito', 'tarjeta', 'panel', 'promo', 'citas', 'form', 'usuario', 'aviso', 'codigo', 'idioma', 'foco'];
 function vWeb() {
@@ -206,7 +236,7 @@ function elegirArchivo(accept) { return new Promise(ok => { const i = document.c
 
 /* ===== Toques ===== */
 const ACC = {
-  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; S.editTip = null; S.editProv = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); if (k === 'com' && !S.com) cargarCom(); if (k === 'ped') cargarPed(); if (k === 'web') cargarWeb(); },
+  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; S.editTip = null; S.editProv = null; S.editTal = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); if (k === 'com' && !S.com) cargarCom(); if (k === 'ped') cargarPed(); if (k === 'web') cargarWeb(); if (k === 'tal') cargarTal(); },
   gweb(i) { const f = i === 'n' ? S.web.nueva : S.web.funciones[+i];
     guardarWeb({ f: { id: f.id || '', nombre: val('w-n-' + i), detalle: val('w-d-' + i), precio: Number(val('w-p-' + i).replace(',', '.')), icono: val('w-i-' + i), activo: $('w-a-' + i).checked } }); if (i === 'n') S.web.nueva = null; },
   gbase() { guardarWeb({ base: Number(val('w-base').replace(',', '.')), mes: Number(val('w-mes').replace(',', '.')) }); },
@@ -223,6 +253,12 @@ const ACC = {
     const prov = Object.assign({}, S.editProv, { nombre: val('v-nombre'), que: val('v-que'), donde: val('v-donde'), contacto: val('v-contacto'), estado: val('v-estado') });
     const r = await llamar('a_proveedor', { prov }); if (r && r.ok) { say('Proveedor guardado.'); S.editProv = null; cargarCom(); } else if (r) { S.err = r.error; render(); }
   },
+  etal(i) { S.editTal = i === 'n' ? { nombre: '', dedica: '', servicios: '', zona: '', redes: '', whatsapp: '', nota: '', estado: 'borrador', foto_url: '', fotos_url: '' } : Object.assign({}, S.tal[+i]); S.err = ''; scrollTo(0, 0); render(); },
+  talvolver() { S.editTal = null; S.err = ''; render(); },
+  async talaprobar(i) { await guardarTal(Object.assign({}, S.tal[+i], { estado: 'aprobado' })); },
+  async talrechazar(i) { await guardarTal(Object.assign({}, S.tal[+i], { estado: 'rechazado' })); },
+  async gtal() { await guardarTal(Object.assign({}, S.editTal, { nombre: val('l-nombre'), dedica: val('l-dedica'), servicios: val('l-serv'), zona: val('l-zona'), redes: val('l-redes'), whatsapp: val('l-wa'), foto_url: val('l-furl'), fotos_url: val('l-fsurl'), nota: val('l-nota'), estado: val('l-estado') })); },
+  async talcopiar() { try { await navigator.clipboard.writeText(LINK_FICHA); say('Enlace copiado.'); } catch (e) { say('Mantenga presionado el enlace para copiarlo.'); } },
   comvolver() { S.editTip = null; S.editProv = null; S.err = ''; render(); },
   abrir(i) { S.cli = S.R.clientes[+i]; S.nuevo = false; S.clave = ''; S.prog = ''; S.err = ''; scrollTo(0, 0); render(); cargarPiezas(); },
   nuevo() { S.cli = null; S.nuevo = true; S.err = ''; render(); },

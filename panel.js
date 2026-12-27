@@ -98,8 +98,8 @@ function vPromos() {
    <button class="btn gold" data-npromo>Agregar promo</button></div>`;
 }
 function render() {
-  $('tabs').innerHTML = [['ped', 'Pedidos'], ['cli', 'Clientes'], ['com', 'Comunidad'], ['pre', 'Precios'], ['pro', 'Promos'], ['fun', 'Qué ofrecemos']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
-  $('app').innerHTML = S.tab === 'ped' ? vPedidos() : S.tab === 'cli' ? vClientes() : S.tab === 'com' ? vComunidad() : S.tab === 'fun' ? vFunciones() : S.tab === 'pre' ? vPrecios() : vPromos();
+  $('tabs').innerHTML = [['ped', 'Pedidos'], ['cli', 'Clientes'], ['com', 'Comunidad'], ['pre', 'Precios'], ['pro', 'Promos'], ['web', 'Cotizar web']].map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+  $('app').innerHTML = S.tab === 'ped' ? vPedidos() : S.tab === 'cli' ? vClientes() : S.tab === 'com' ? vComunidad() : S.tab === 'web' ? vWeb() : S.tab === 'pre' ? vPrecios() : vPromos();
 }
 
 function vComunidad() {
@@ -125,27 +125,25 @@ function vComunidad() {
     ${S.com.proveedores.map((p, i) => `<div class="cli"><span><b>${esc(p.nombre)}</b><small>${esc(p.que)}${p.donde ? ' · ' + esc(p.donde) : ''}</small><br>${EP[p.estado] || ''}</span></div><div class="acc" style="display:flex;margin-top:6px"><button class="mini" data-eprov="${i}">Cambiar</button></div>`).join('')}
     <button class="btn gold" data-eprov="n">Agregar proveedor</button></div>`;
 }
-/* Lo que el sistema ya sabe hacer, con su nombre, para ofrecerlo a clientes */
-const FUNCIONES = [
-  ['Mi portafolio', 'El cliente ve sus piezas puestas como se verían en Instagram, Facebook, TikTok y WhatsApp antes de comprarlas.'],
-  ['Compra con tarjeta', 'Paga en un toque por Recurrente y el pago se confirma solo.'],
-  ['Carrito y packs', 'Junta piezas, arma Pack 1, Pack Historias, Superpack o «Adquirir esta vista» con descuento.'],
-  ['Mi baúl', 'Lo comprado queda 30 días para descargar en alta calidad.'],
-  ['Marca de agua en videos', 'La vista previa del video lleva la marca de PIKAZO hasta que lo paguen.'],
-  ['Temporadas', 'Cada pieza aparece y se oculta sola según su fecha (Navidad, clases, Día del Cariño).'],
-  ['Avisos al celular', 'A PIKAZO le llega cada pedido y pago; al cliente, sus novedades.'],
-  ['Comunidad', 'Tips anónimos y proveedores revisados; el cliente puede proponer tips.'],
-  ['Carpeta del cliente', 'Las piezas se guardan en una carpeta de Drive, también en el Drive del cliente.'],
-  ['Promos de temporada', 'Se cambian desde el panel y se ocultan solas al vencer.'],
-  ['WhatsApp directo', 'Cada botón abre el chat con el mensaje ya escrito.'],
-  ['Pedir código de cliente', 'Formulario en la página que manda la solicitud por WhatsApp.'],
-  ['Cotizador', 'El cliente elige qué cotizar (redes, WhatsApp, web con sus funciones, etiquetas, rótulos; gran formato solo dentro del portafolio) y llega por WhatsApp.'],
-  ['Talentos', 'Personas que recomendamos (locución, fotografía, eventos, conducción), con su WhatsApp.']];
-function vFunciones() {
-  return `<div class="pn"><h2>Qué podemos ofrecer</h2><p class="m">Solo para vos. Lo que ya funciona, con su nombre, para ofrecerlo o cotizarlo. Tu panel no va en esta lista: es tuyo.</p>
-   ${FUNCIONES.map(f => `<div class="pz" style="grid-template-columns:1fr"><div><b>${esc(f[0])}</b><p class="m">${esc(f[1])}</p></div></div>`).join('')}
-   <h3>Propuestas sin activar</h3><p class="m">Puntos PIKAZO: 1 punto por cada Q100 completos comprados en la web; con 15 puntos, 1 imagen gratis. Sin activar.</p></div>`;
+/* Cotizar página web: la base y cada función con su ícono y precio, tal como las ve el cliente en «Cotizar» */
+const ICONOS_WEB = ['catalogo', 'galeria', 'carrito', 'tarjeta', 'panel', 'promo', 'citas', 'form', 'usuario', 'aviso', 'codigo', 'idioma', 'foco'];
+function vWeb() {
+  if (!S.web) return '<div class="pn"><p class="m">Cargando…</p></div>';
+  const fila = (f, i) => `<div class="pz" style="grid-template-columns:1fr"><div>
+    <label for="w-n-${i}">Función</label><input id="w-n-${i}" value="${esc(f.nombre)}" maxlength="80">
+    <label for="w-d-${i}">Explicación corta (opcional)</label><input id="w-d-${i}" value="${esc(f.detalle)}" maxlength="160">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="w-p-${i}">Precio (Q)</label><input id="w-p-${i}" inputmode="decimal" value="${esc(f.precio)}"></div>
+    <div><label for="w-i-${i}">Ícono</label><select id="w-i-${i}">${ICONOS_WEB.map(k => `<option ${k === f.icono ? 'selected' : ''}>${k}</option>`).join('')}</select></div></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="w-a-${i}" ${f.activo ? 'checked' : ''} style="width:auto"> Se ve en Cotizar</label>
+    <button class="mini" style="margin-top:8px" data-gweb="${i}">Guardar</button></div></div>`;
+  return `<div class="pn"><h2>Cotizar página web</h2><p class="m">Esto es lo que ve el cliente al tocar Cotizar > Página web. Marca varias funciones y se le suma el total. Tarda hasta 10 minutos en verse el cambio.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="w-base">Página sencilla (Q)</label><input id="w-base" inputmode="decimal" value="${esc(S.web.base)}"></div>
+    <div><label for="w-mes">Al mes (Q)</label><input id="w-mes" inputmode="decimal" value="${esc(S.web.mes)}"></div></div>
+    <button class="mini" style="margin-top:8px" data-gbase>Guardar base</button></div>
+   <div class="pn"><h2>Funciones</h2>${S.web.funciones.map(fila).join('')}${S.web.nueva ? fila(S.web.nueva, 'n') : '<button class="btn gold" data-nweb>Agregar función</button>'}</div>`;
 }
+async function cargarWeb() { const r = await llamar('a_web', {}); if (r && !r.error) S.web = r; else if (r) say(r.error); if (S.tab === 'web') render(); }
+async function guardarWeb(d) { const r = await llamar('a_web_guardar', d); if (r && r.ok) { say('Guardado. El cliente lo ve en Cotizar.'); cargarWeb(); } else if (r) say(r.error); }
 async function cargarCom() { const r = await llamar('a_comunidad', {}); if (r && !r.error) S.com = r; else if (r) say(r.error); render(); }
 async function guardarTip(tip) { const r = await llamar('a_tip', { tip }); if (r && r.ok) { say('Tip guardado.'); S.editTip = null; cargarCom(); } else if (r) { S.err = r.error; render(); } }
 
@@ -153,10 +151,11 @@ const PASOS_PED = [['revisado', 'Revisado'], ['cotizado', 'Cotización enviada']
 function vPedidos() {
   if (!S.ped) return '<div class="pn"><p class="m">Cargando pedidos…</p></div>';
   if (!S.ped.length) return '<div class="pn"><h2>Pedidos</h2><p class="m">Todavía no hay pedidos. Aquí caen los que hagan los clientes desde «Mis pedidos».</p></div>';
-  return `<div class="pn"><h2>Pedidos</h2><p class="m">Marcá cada paso: el cliente ve el estado al instante y le llega el aviso.</p></div>` + S.ped.map((p, i) => `<div class="pn">
+  return `<div class="pn"><h2>Pedidos</h2><p class="m">Marcá cada paso: el cliente ve el estado al instante y le llega el aviso. Los entregados o que no se pueden hacer se borran solos a los 60 días; los de la página que nunca revisaste, a los 30.</p></div>` + S.ped.map((p, i) => `<div class="pn">
    <small class="m">${esc(p.id)} · ${esc(p.fecha)} · ${esc(p.nombre)}</small><h3 style="margin-top:4px">${esc(p.tipo)}</h3><p>${esc(p.detalle)}</p>
    ${p.archivo ? `<p><a href="${esc(p.archivo)}" target="_blank" rel="noopener">Ver la foto o el video en Drive</a></p>` : ''}
-   <p class="m">El cliente ve: <b>${esc(p.estado)}</b></p>
+   ${p.tel ? `<p><a href="https://wa.me/502${esc(p.tel)}?text=${encodeURIComponent('Hola, le escribimos de PIKAZO por su pedido ' + p.id + '.')}" target="_blank" rel="noopener">Escribirle por WhatsApp (${esc(p.tel)})</a></p>` : ''}
+   <p class="m">${p.tel ? 'Pedido desde la página (sin cuenta).' : 'El cliente ve:'} <b>${esc(p.estado)}</b></p>
    <div class="acc"><button class="mini ${p.se_puede === 'si' ? 'on' : ''}" data-puede="${i}|si">Se puede</button><button class="mini dg ${p.se_puede === 'no' ? 'on' : ''}" data-puede="${i}|no">No se puede</button></div>
    <div class="acc">${PASOS_PED.map(([k, n]) => `<button class="mini ${p[k] ? 'on' : ''}" data-marca="${i}|${k}">${p[k] ? '✓ ' : ''}${n}</button>`).join('')}</div>
    <div class="fila" style="margin-top:8px"><input id="pp-${i}" value="${esc(p.precio)}" placeholder="Precio (Q)" inputmode="numeric" aria-label="Precio"><input id="pn-${i}" value="${esc(p.nota)}" placeholder="Nota para el cliente" aria-label="Nota"></div>
@@ -207,7 +206,11 @@ function elegirArchivo(accept) { return new Promise(ok => { const i = document.c
 
 /* ===== Toques ===== */
 const ACC = {
-  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; S.editTip = null; S.editProv = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); if (k === 'com' && !S.com) cargarCom(); if (k === 'ped') cargarPed(); },
+  tab(k) { S.tab = k; S.err = ''; S.editPromo = null; S.editTip = null; S.editProv = null; render(); if (k === 'pro' && !S.promos) cargarPromos(); if (k === 'com' && !S.com) cargarCom(); if (k === 'ped') cargarPed(); if (k === 'web') cargarWeb(); },
+  gweb(i) { const f = i === 'n' ? S.web.nueva : S.web.funciones[+i];
+    guardarWeb({ f: { id: f.id || '', nombre: val('w-n-' + i), detalle: val('w-d-' + i), precio: Number(val('w-p-' + i).replace(',', '.')), icono: val('w-i-' + i), activo: $('w-a-' + i).checked } }); if (i === 'n') S.web.nueva = null; },
+  gbase() { guardarWeb({ base: Number(val('w-base').replace(',', '.')), mes: Number(val('w-mes').replace(',', '.')) }); },
+  nweb() { S.web.nueva = { id: '', nombre: '', detalle: '', precio: 0, icono: 'foco', activo: true }; render(); },
   async marca(v) { const [i, k] = v.split('|'), p = S.ped[+i]; await guardarPed(p, { [k]: !p[k] }); },
   async puede(v) { const [i, x] = v.split('|'), p = S.ped[+i]; await guardarPed(p, { se_puede: p.se_puede === x ? '' : x }); },
   async gped(i) { const p = S.ped[+i]; await guardarPed(p, { precio: val('pp-' + i), nota: val('pn-' + i) }); },

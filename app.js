@@ -300,7 +300,7 @@ const vCab = () => { const app = instalada(); return `<div class="cab"><div clas
   ${S.logged && CLIENT.nombre ? `<div class="ribbon"><span>Portafolio de ${CLIENT.nombre}</span><button class="ayuda" data-tour aria-label="Ver el recorrido">?</button></div>` : ''}`; };
 let CAB = '';
 const vPieWeb = () => `<footer class="pw"><div class="in"><img src="img/logo-negativo.svg" alt="PIKAZO · Publicidad Inteligente" width="88" height="84"><div>WhatsApp <a href="${WA}${encodeURIComponent('Hola Pikazo')}" target="_blank" rel="noopener noreferrer">3096-7362</a><br><a href="https://www.facebook.com/Pikazo.gt" target="_blank" rel="noopener noreferrer">facebook.com/Pikazo.gt</a><br>Chiquimula, Guatemala</div>
-  <div>${instalada() ? '' : '<button data-inst>Instalar la app</button><br>'}<button data-buscar>Buscar actualizaciones</button><br>Versión ${esc(window.VERSION)}</div></div></footer>`;
+  <div>${instalada() ? '' : '<button data-inst>Agregar a la pantalla de inicio</button><br>'}<button data-buscar>Buscar actualizaciones</button><br>Versión ${esc(window.VERSION)}</div></div></footer>`;
 function vLogin() {
   return `<section class="ent"><div class="in"><div class="tx"><h1>Así quedarían <span>las redes</span></h1>
     <svg class="smile" viewBox="0 0 150 18" aria-hidden="true"><path d="M4 4Q75 26 146 4" fill="none" stroke="#FFD302" stroke-width="6" stroke-linecap="round"/></svg>
@@ -359,10 +359,10 @@ const hoja = (h, etiqueta) => `<div class="ov" data-close><div class="sheet" dat
 function vSheet() {
   if (S.avi && !S.inst) return vAvisos();
   if (S.archivo) return hoja(`<h3>El archivo está listo</h3><p class="meta">En el botón aparece «Guardar imagen», «Guardar video» o «Guardar en Archivos».</p><button class="btn gold" data-guardar>Guardar archivo</button><button class="btn ghost" data-close>Cerrar</button>`, 'Guardar archivo');
-  if (S.inst) return hoja(`<h3>Instalar la app en el celular</h3>${esIOS() ? `<p class="meta">En iPhone se hace desde Safari, en 3 pasos:</p><ul class="inst">
+  if (S.inst) return hoja(`<h3>Agregar PIKAZO a la pantalla de inicio</h3>${esIOS() ? `<p class="meta">En iPhone se hace desde Safari, en 3 pasos:</p><ul class="inst">
      <li><svg viewBox="0 0 24 24" fill="none" stroke="#201452" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg><span>Tocar el botón <b>Compartir</b> de Safari.</span></li>
      <li><svg viewBox="0 0 24 24" fill="none" stroke="#201452" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>Elegir <b>Agregar a inicio</b>.</span></li>
-     <li><img src="img/iso.svg" alt="" style="width:52px;height:52px"><span>Tocar <b>Agregar</b> y abrir PIKAZO desde la pantalla de inicio.</span></li></ul>` : `<p class="meta">En Chrome, tocar el menú ⋮ y elegir <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</p>`}<button class="btn" data-close>Entendido</button>`, 'Instalar la app');
+     <li><img src="img/iso.svg" alt="" style="width:52px;height:52px"><span>Tocar <b>Agregar</b> y abrir PIKAZO desde la pantalla de inicio.</span></li></ul>` : `<p class="meta">En Chrome, tocar el menú ⋮ y elegir <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</p>`}<button class="btn" data-close>Entendido</button>`, 'Pantalla de inicio');
   if (S.req) {
     const lista = `<h3>Compra</h3><p class="meta">${nomPack() || 'Piezas sueltas'}</p>
      ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}</small></span></div>`).join('')}
@@ -401,7 +401,7 @@ function render() {
   document.body.classList.toggle('fuera', !S.logged || !!S.dueno);
   const cab = vCab(); if (cab !== CAB) { CAB = cab; $('hdr').innerHTML = cab; }
   const filas = [...document.querySelectorAll('.phone .row, .phone .st')].map(x => x.scrollLeft), hs = document.querySelector('.sheet'), hy = hs ? hs.scrollTop : 0;
-  const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Instalar la app</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
+  const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Agregar a la pantalla de inicio</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
   $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && !['ba', 'co', 'pe'].includes(S.tab) ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
   document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; });
   const h2 = document.querySelector('.sheet'); if (h2) h2.scrollTop = hy;

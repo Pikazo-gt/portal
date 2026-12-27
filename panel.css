@@ -1,0 +1,26 @@
+body.panel{padding-bottom:40px}
+.ph{display:flex;align-items:center;gap:10px;background:var(--navy);color:#fff;padding:10px 16px;position:sticky;top:0;z-index:5}
+.ph b{flex:1;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:18px}
+.ph button{color:var(--gold);font-weight:600}
+.panel .tabs{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line)}
+.panel .tab{padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;white-space:nowrap;background:var(--bg)}
+.panel .tab.on{background:var(--navy);color:#fff}
+.pn{background:#fff;border-radius:14px;padding:16px;margin:12px;box-shadow:0 4px 16px rgba(15,27,61,.07)}
+.pn h2{font-size:18px;margin-bottom:6px}.pn h3{font-size:15px;margin:14px 0 6px}
+.pn p.m{color:var(--mut);font-size:13px;margin:4px 0}
+.pn label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.pn input,.pn select,.pn textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff}
+.pn textarea{min-height:64px}
+.fila{display:flex;gap:8px;align-items:center}.fila>*{flex:1}
+.cli{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;border-radius:12px;border:1px solid var(--line);margin-top:8px;background:#fff}
+.cli b{display:block}.cli small{color:var(--mut)}.cli .dot{width:30px;height:30px;border-radius:9px;flex:none}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--bg);margin-right:4px}
+.tag.y{background:#fff4b8}.tag.r{background:#fde2e2;color:#9b1c1c}
+.pz{display:grid;grid-template-columns:72px 1fr;gap:10px;border-top:1px solid var(--line);padding:12px 0}
+.pz .th{width:72px;height:72px;border-radius:10px;background:var(--bg);object-fit:cover}
+.pz .acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mini{padding:7px 10px;border-radius:9px;border:1.5px solid var(--navy);font-weight:600;font-size:13px;background:#fff;color:var(--navy)}
+.mini.dg{border-color:#b91c1c;color:#b91c1c}.mini.on{background:var(--navy);color:#fff}
+.clave{font:600 22px/1.2 ui-monospace,monospace;letter-spacing:1px;background:#fff4b8;padding:10px;border-radius:10px;text-align:center;margin:8px 0;user-select:all}
+.barra{height:8px;border-radius:9px;background:var(--bg);overflow:hidden;margin-top:6px}.barra i{display:block;height:100%;background:var(--gold)}
+.pasos{margin:6px 0 0 18px;font-size:14px}.pasos li{margin:4px 0}

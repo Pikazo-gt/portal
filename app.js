@@ -20,7 +20,7 @@ function cargar(d) {
   const c = d.cliente;
   CLIENT = { nombre: esc(c.nombre), arroba: esc(c.arroba), wa: esc(c.wa), bio: esc(c.bio), frase: esc(c.frase), colores: c.colores.filter(x => /^#[0-9a-f]{6}$/i.test(x)) };
   IMG = {}; VID = {};
-  ITEMS = d.piezas.map(p => { IMG[p.id] = foto(p.uri); return { id: p.id, t: p.t, n: esc(p.n), short: esc(corto(p)), texto: esc(p.texto || p.n) }; });
+  ITEMS = d.piezas.map(p => { IMG[p.id] = foto(p.uri); return { id: p.id, t: p.t, n: esc(p.n), short: esc(corto(p)), texto: esc(p.texto || p.n), pr: typeof p.pr === 'number' && p.pr >= 0 ? p.pr : null }; });
   BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 }
 const ofT = (...ts) => ITEMS.filter(i => ts.includes(i.t)).map(i => i.id);
@@ -45,7 +45,8 @@ const hoyGT = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatem
 const day = s => Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000);
 const fmt = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m + '/' + y; };
 const addDays = (s, n) => new Date((day(s) + n) * 86400000).toISOString().slice(0, 10);
-const loose = ids => ids.reduce((a, id) => a + PRECIO[BY[id].t], 0);
+const precioDe = id => typeof BY[id].pr === 'number' ? BY[id].pr : PRECIO[BY[id].t];
+const loose = ids => ids.reduce((a, id) => a + precioDe(id), 0);   // pr: precio propio que PIKAZO le puso a la pieza
 const superPrice = () => Math.round(loose(ITEMS.map(i => i.id)) * (1 - DESC_SUPER) / 5) * 5;
 const descVista = n => (DESC_VISTA.find(x => n >= x[0]) || [0, 0])[1];
 const vistaPrice = tab => { const ids = ofT(...VISTA[tab]); return Math.round(loose(ids) * (1 - descVista(ids.length))); };
@@ -326,16 +327,16 @@ function vSheet() {
   if (S.carro) {
     const falta = packFalta().length > 0, sub = consejo();
     return hoja(`<h3>Carrito</h3><p class="meta">${S.pack ? nomPack() + ' · ' : ''}${piezas(S.sel.length)}</p>
-     ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}${S.pack ? '' : ' · ' + Q(PRECIO[BY[id].t])}</small></span><button class="quitar" data-sacar="${esc(id)}" aria-label="Quitar ${BY[id].n}">Quitar</button></div>`).join('')}
+     ${S.sel.map(id => `<div class="li">${im(id)}<span>${BY[id].n}<br><small class="meta">${TIPO[BY[id].t]}${S.pack ? '' : ' · ' + Q(precioDe(id))}</small></span><button class="quitar" data-sacar="${esc(id)}" aria-label="Quitar ${BY[id].n}">Quitar</button></div>`).join('')}
      ${sub ? `<div class="msgbox">${sub}</div>` : ''}<div class="tot"><span>Total</span><span>${Q(total())}</span></div>
      <button class="btn gold" data-req ${falta || !S.sel.length ? 'disabled' : ''}>${ePagar()} · ${Q(total())}</button><button class="btn ghost" data-close>Seguir viendo</button><button class="quitar" data-vaciar>Vaciar carrito</button>`, 'Carrito');
   }
   const i = BY[S.sheet]; if (!i) return '';
   const on = S.sel.includes(i.id), v = i.t === 'video';
-  return hoja(`<h3>${i.n}</h3><p class="meta">${TIPO[i.t]} · ${Q(PRECIO[i.t])}</p>
+  return hoja(`<h3>${i.n}</h3><p class="meta">${TIPO[i.t]} · ${Q(precioDe(i.id))}</p>
      ${v ? (VID[i.id] ? `<video class="big" src="${VID[i.id]}" poster="${IMG[i.id]}" controls playsinline loop controlslist="nodownload noremoteplayback" disablepictureinpicture></video>` : `<img class="big" src="${IMG[i.id]}" alt=""><p class="calidad">Cargando el video…</p>`) : `<img class="big" src="${IMG[i.id]}" alt="${i.n}" draggable="false">`}
      <p class="calidad">Vista previa en baja calidad. Con el pago se descarga ${v ? 'el video en alta calidad y sin marca' : 'el archivo original en alta calidad, listo para publicar'}.</p>
-     <button class="btn gold" data-only="${esc(i.id)}">${ePagar()} · ${Q(PRECIO[i.t])}</button>
+     <button class="btn gold" data-only="${esc(i.id)}">${ePagar()} · ${Q(precioDe(i.id))}</button>
      ${v ? `<button class="btn ghost" data-dlprev ${VID[i.id] ? '' : 'disabled'}>Descargar copia de prueba con marca de agua</button>` : ''}
      <button class="btn ghost" data-toggle="${esc(i.id)}">${on ? 'Quitar del carrito' : 'Agregar al carrito'}</button><button class="btn ghost" data-close>Cerrar</button>`, i.n);
 }
@@ -382,6 +383,7 @@ async function entrar() {
   S.user = u; S.err = ''; S.busy = 'login'; render();
   const r = await llamar('login', { usuario: u, clave: c }); S.busy = '';
   if (!r || r.error) { S.err = r ? r.error : 'No se pudo entrar. Hay que intentar de nuevo.'; return render(); }
+  if (r.admin) { try { sessionStorage.setItem('pikazo_admin', r.token); } catch (e) { /* nada */ } S.user = ''; return location.assign('panel.html'); }   // PIKAZO entra a su panel
   Object.assign(S, { logged: true, token: r.token, hoy: r.hoy }); CLIENT.nombre = esc(r.nombre);
   pon('pikazo_sesion', JSON.stringify({ token: r.token, user: u, nombre: r.nombre }));
   bienvenida(); render();

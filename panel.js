@@ -128,7 +128,7 @@ function vComunidad() {
 /* Talentos: las fichas que llenan desde talento.html llegan «por revisar»; solo lo aprobado sale en la página */
 const LINK_FICHA = 'https://pikazo-gt.github.io/talento.html';
 const precioPk = q => { const m = S.talMg || { m: 0.30, iva: 0.12 }; return Math.ceil(Math.round(q * (1 + m.m) * (1 + m.iva) * 100) / 500) * 5; };
-const REG = [['invitacion', 'Invitación enviada'], ['ficha_enviada', 'Ficha enviada'], ['ficha_respondida', 'Ficha respondida'], ['foto_aprobada', 'Foto aprobada'], ['publicado', 'Perfil publicado']];
+const REG = [['invitacion', 'Invitación enviada'], ['interes', 'Le interesa (charla o información)'], ['ficha_enviada', 'Ficha enviada'], ['ficha_respondida', 'Ficha respondida'], ['foto_aprobada', 'Foto aprobada'], ['publicado', 'Perfil publicado']];
 function vTalentos() {
   if (!S.tal) return '<div class="pn"><p class="m">Cargando…</p></div>';
   const ET = { pendiente: '<span class="tag y">Por revisar</span>', borrador: '<span class="tag y">Borrador</span>', aprobado: '<span class="tag">Publicado</span>', rechazado: '<span class="tag r">Rechazado</span>' };

@@ -203,7 +203,8 @@ function vBaul(solo) {   // solo: una compra (la pantalla de «Pago confirmado»
       ${c.estado === 'Pagado' && !viva ? '<p class="note">Los archivos de esta compra ya se borraron del portal.</p>' : ''}</div>`;
   };
   const deuda = lista.filter(c => c.estado === 'Pendiente'), pagadas = lista.filter(c => c.estado !== 'Pendiente');
-  return cab + pagadas.map(una).join('') + (deuda.length ? `<div class="hello"><h2>Sin pagar</h2><p>Se puede pagar o eliminar; si no, el link se cierra solo. Si el banco pide un código, se escribe solo en la página de pago.</p></div>` + deuda.map(una).join('') : '');
+  const regalos = solo ? [] : pagadas.filter(c => c.estado === 'Pagado' && c.total === 0), compras = pagadas.filter(c => regalos.indexOf(c) < 0);
+  return cab + (regalos.length ? `<div class="hello regalo"><h2>Regalo</h2><p>Un paquete de PIKAZO para que empiece a publicar. Descárguelo y guárdelo: está aquí ${DIAS_BAUL} días.</p></div>` + regalos.map(una).join('') + (compras.length ? '<div class="hello"><h2>Compras</h2></div>' : '') : '') + compras.map(una).join('') + (deuda.length ? `<div class="hello"><h2>Sin pagar</h2><p>Se puede pagar o eliminar; si no, el link se cierra solo. Si el banco pide un código, se escribe solo en la página de pago.</p></div>` + deuda.map(una).join('') : '');
 }
 
 /* ===== Mis pedidos: lo que pidió o cotizó, con el estado que PIKAZO va marcando ===== */
@@ -314,6 +315,12 @@ function vLogin() {
    <button class="btn gold" data-login ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : 'Entrar'}</button>
    <p class="cod">¿Sin código de cliente? <a href="${instalada() ? WA + encodeURIComponent('Hola Pikazo, quiero mi código de cliente para ver Mi portafolio. Mi negocio es: ') : WEB + '#codigo'}">Pedirlo aquí</a></p></div></div></div></section>`;
 }
+/* Mientras se arma el perfil: la carita de PIKAZO (ojos que aparecen y parpadean, sonrisa y bolita), sin pedir fecha */
+function vCarga() {
+  return `<div class="carga" role="status" aria-live="polite"><svg viewBox="140 6 438 438" aria-hidden="true"><path d="M147 13H393A178 178 0 0 1 571 191V436H325A178 178 0 0 1 147 258Z" fill="#201452"/>
+   <g class="cara"><circle class="ojo oi" cx="263" cy="173" r="34" fill="#FFD302"/><circle class="ojo od" cx="405.33" cy="173.64" r="34.14" fill="#FFD302"/><path class="sonrisa" d="M409.730 282.969A85.350 85.350 0 0 1 259.010 282.969A18.750 18.750 0 0 1 292.121 265.364A47.850 47.850 0 0 0 376.619 265.364A18.750 18.750 0 0 1 409.730 282.969Z" fill="#FFFFFF" fill-rule="evenodd"/><circle class="bola" cx="480.41" cy="254.07" r="47.1" fill="#FFD302"/></g></svg>
+   <p>Preparando su perfil…</p><small>Le mostramos los próximos 2 meses. Si quiere otra fecha, la puede cambiar arriba de su perfil.</small></div>`;
+}
 function vRango() {
   return `<div class="login"><div class="card"><h1>¿Hasta qué fecha?</h1>
    <p>Se muestran las piezas de temporada desde hoy (${fmt(S.hoy)}) hasta la fecha elegida, las más lejanas arriba.</p>
@@ -409,7 +416,7 @@ function render() {
   const cab = vCab(); if (cab !== CAB) { CAB = cab; $('hdr').innerHTML = cab; }
   const filas = [...document.querySelectorAll('.phone .row, .phone .st')].map(x => x.scrollLeft), hs = document.querySelector('.sheet'), hy = hs ? hs.scrollTop : 0;
   const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Agregar a la pantalla de inicio</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
-  $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && !['ba', 'co', 'pe'].includes(S.tab) ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
+  $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? (S.pideFecha || (S.err && S.busy !== 'perfil') ? vRango() : vCarga()) : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && !['ba', 'co', 'pe'].includes(S.tab) ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
   document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; }); ponerQr();
   const h2 = document.querySelector('.sheet'); if (h2) h2.scrollTop = hy;
   document.body.style.overflow = abierta() ? 'hidden' : '';
@@ -466,7 +473,7 @@ async function verPerfil(guardada, avisos) {
   const r = await llamar('perfil', { hasta: h }); S.busy = '';
   if (!r) return;
   if (r.error) { S.err = r.error; return render(); }
-  TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null }); leerCarrito(); pon(kHasta(), r.hasta);
+  TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null, pideFecha: false }); leerCarrito(); pon(kHasta(), r.hasta);
   if (S.toca) { S.paso = 0; S.toca = false; }
   scrollTo(0, 0); render(); if (!guardada || avisos) setTimeout(ofrecerAvisos, 1500);   // al regresar de pagar no se interrumpe
 }
@@ -602,7 +609,7 @@ const ACC = {
   view(v) { pagarYa({ pack: 'v_' + v, sel: ofT(...VISTA[v]) }); },
   req() { pagarYa({}); },
   close() { if (S.busy === 'enviar') return; const compra = S.req; if (S.sent) { S.sent = false; S.pagado = false; S.pagoUrl = ''; clearInterval(sondeo); } cerrar(); if (compra) leerCarrito(); render(); },
-  cambiar() { Object.assign(S, { hastaTmp: S.hasta, hasta: null, sel: [], pack: null, err: '' }); render(); },
+  cambiar() { Object.assign(S, { hastaTmp: S.hasta, hasta: null, sel: [], pack: null, err: '', pideFecha: true }); render(); },
   salir() { llamar('salir'); salir(); S.user = ''; scrollTo(0, 0); render(); },
   dlprev() { if (VID[S.sheet]) listo(new File([aBytes(VID[S.sheet].split(',')[1])], 'PIKAZO-vista-previa.mp4', { type: 'video/mp4' })); },
   pagar() { if (S.primer) { pon(kPrimer(), 1); S.primer = false; } pon('pikazo_vuelta', S.hasta || ''); if (S.sent) sondear(S.codigo); },

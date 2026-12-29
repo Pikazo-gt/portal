@@ -55,7 +55,7 @@ function frente() {
   </div>`;
 }
 function reverso() {
-  const f = /^\d{4}-(\d{2})-(\d{2})$/.exec($('t-hasta').value), hasta = f ? `, hasta el ${+f[2]} de ${MES[f[1] - 1]}` : '';
+  const hasta = ', por 30 días';
   const ob = Math.max(0, Math.min(20, Math.floor(Number($('t-obs').value) || 0)));
   const val = Math.max(0, Math.min(100000, Math.round(Number($('t-valor').value) || 0)));
   return `<div class="cara" style="left:0;background:#5B3FD3;color:#fff">
@@ -69,7 +69,7 @@ function reverso() {
     <div class="a" style="left:43mm;top:4.4mm;font:500 8pt Inter,sans-serif;color:#d3cdea">Clave</div><div class="a" style="left:43mm;top:7.8mm;font:700 ${tam(D.clave, 13, 7, 10)}pt/1.25 Inter,sans-serif;white-space:nowrap;letter-spacing:.04em">${esc(D.clave)}</div>
     <div class="a" style="left:6mm;top:18.6mm;font:500 8pt/1.45 Inter,sans-serif;color:#d3cdea">Si prefiere escribirlos, entre a:<br><b style="color:#fff;font-size:9pt">pikazo-gt.github.io/portal</b></div></div>
    ${ob && val ? `<div class="a" style="left:12mm;top:121mm;display:flex;align-items:center;gap:2.4mm;white-space:nowrap;font:700 10pt/1.3 Inter,sans-serif"><span class="pil" style="background:#D10073;color:#fff;padding:1mm 3mm;font-size:8.6pt">Obsequio inicial</span><span>valorado en <span style="color:#FFD302">Q${val.toLocaleString('en-US')}</span></span></div>
-   <div class="a" style="left:12mm;top:127.2mm;width:79mm;font:600 8.6pt/1.35 Inter,sans-serif">En material publicitario: ${ob === 1 ? '1 pieza' : ob + ' piezas'} en «Mi baúl»${hasta}.</div>
+   <div class="a" style="left:12mm;top:127.2mm;width:79mm;font:600 8.6pt/1.35 Inter,sans-serif">En material publicitario: ${ob === 1 ? '1 pieza' : ob + ' piezas'} en «Mi baúl»${hasta}, para descargar y publicar.</div>
    <div class="a" style="left:12mm;top:136.2mm;width:79mm;font:500 6.6pt/1.35 Inter,sans-serif;color:#d3cdea">Ese valor solo dice cuánto vale lo que le regalamos: no se entrega en efectivo ni se descuenta de otras compras.</div>`
    : ob ? `<div class="a" style="left:12mm;top:123.6mm;width:76mm;display:flex;align-items:center;gap:2.4mm;font:600 9pt/1.35 Inter,sans-serif"><span class="pil" style="background:#D10073;color:#fff;padding:1mm 3mm;font-size:8.6pt">Obsequio</span><span>${ob === 1 ? 'Tiene 1 pieza gratis' : 'Tiene ' + ob + ' piezas gratis'} en «Mi baúl»${hasta}.</span></div>` : ''}
    <div class="a" style="left:12mm;top:${ob && val ? 143.6 : 138}mm;display:flex;align-items:center;gap:1.8mm;white-space:nowrap;font:500 9pt/1 Inter,sans-serif">¿Alguna duda? <img src="img/nombre.png" alt="PIKAZO" style="height:3.6mm"> <b>3096-7362</b></div>
@@ -119,11 +119,28 @@ function bajarQr() {   // PNG de 1200 px con margen blanco, para ponerlo en otra
   c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'QR ' + D.usuario + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }, 'image/png');
 }
 $('t-nombre').value = D.nombre; $('t-usuario').value = D.usuario; $('t-clave').value = D.clave; if (D.obsequios) $('t-obs').value = D.obsequios; if (D.valor) $('t-valor').value = D.valor;
-['t-nombre', 't-usuario', 't-clave', 't-obs', 't-valor', 't-hasta'].forEach(i => $(i).addEventListener('input', dibujar));
+['t-nombre', 't-usuario', 't-clave', 't-obs', 't-valor'].forEach(i => $(i).addEventListener('input', dibujar));
 $('t-fotos').addEventListener('change', async e => {
   const u = await Promise.all([...e.target.files].slice(0, 12).map(a => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(''); r.readAsDataURL(a); })));
   D.piezas = D.piezas.filter(p => p.t !== 'imagen').concat(u.filter(Boolean).map(x => ({ t: 'imagen', n: '', uri: x }))); dibujar();
 });
 $('imprimir').addEventListener('click', () => { const t = document.title; document.title = 'Tarjeta ' + D.nombre; print(); document.title = t; });
 $('bajarqr').addEventListener('click', bajarQr);
-addEventListener('resize', medir); medir(); dibujar();
+/* Abierta sin el panel: con el usuario y la clave trae del portal las fotos del cliente para el teléfono de la portada (una sola vez por clave) */
+let probada = '', reloj = 0;
+async function traerFotos() {
+  const k = D.usuario + '\n' + D.clave; if (!window.SERVIDOR || !listo() || D.piezas.some(p => p.t === 'imagen' && foto(p.uri)) || probada === k) return; probada = k;
+  const post = b => fetch(window.SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).then(r => r.json());
+  $('falta').textContent = 'Trayendo las fotos del cliente…';
+  try {
+    const l = await post({ accion: 'login', d: { usuario: D.usuario, clave: D.clave } });
+    if (!l || l.error || !l.token || l.admin) { $('falta').textContent = (l && l.error) || 'No se pudieron traer las fotos. Revise el usuario y la clave.'; return; }
+    const hoy = /^\d{4}-\d{2}-\d{2}$/.test(l.hoy || '') ? new Date(l.hoy + 'T12:00:00') : new Date(), h = new Date(hoy.getTime() + 60 * 864e5).toISOString().slice(0, 10);
+    const r = await post({ accion: 'perfil', d: { token: l.token, hasta: h } });
+    post({ accion: 'salir', d: { token: l.token } }).catch(() => {});
+    if (r && Array.isArray(r.piezas)) { D.piezas = r.piezas.map(x => ({ t: String(x.t), n: String(x.n || ''), corto: String(x.corto || ''), uri: String(x.uri || '') })); if (r.cliente && r.cliente.bio && !D.bio) D.bio = String(r.cliente.bio); }
+  } catch (e) { probada = ''; }
+  dibujar();
+}
+['t-usuario', 't-clave'].forEach(i => $(i).addEventListener('input', () => { clearTimeout(reloj); reloj = setTimeout(traerFotos, 1400); }));
+addEventListener('resize', medir); medir(); dibujar(); traerFotos();

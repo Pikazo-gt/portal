@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>PIKAZO · Tarjeta de acceso</title>
@@ -18,13 +18,12 @@
 <main class="wrap">
  <div class="pn" id="datos">
   <h2>Datos del cliente</h2>
-  <p class="m">Con esto se arman el código QR, la tarjeta y el sobre. La clave no se guarda ni se manda a ningún lado: solo se usa en esta pantalla.</p>
+  <p class="m">Con esto se arman el código QR, la tarjeta y el sobre. Con el usuario y la clave se traen solas las fotos del cliente para el teléfono de la portada. La clave no se guarda.</p>
   <label for="t-nombre">Nombre del negocio</label><input id="t-nombre" autocomplete="off">
   <label for="t-usuario">Usuario</label><input id="t-usuario" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
   <label for="t-clave">Clave</label><input id="t-clave" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
-  <label for="t-obs">Obsequios en su baúl (0 si no hay)</label><input id="t-obs" type="number" min="0" max="20" value="0" inputmode="numeric">
+  <label for="t-obs">Piezas de regalo en su baúl (0 si no hay)</label><input id="t-obs" type="number" min="0" max="20" value="7" inputmode="numeric">
   <label for="t-valor">Valor del obsequio en quetzales (opcional)</label><input id="t-valor" type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="Ej.: 75">
-  <label for="t-hasta">Los obsequios se pueden descargar hasta el (opcional)</label><input id="t-hasta" type="date">
   <label for="t-fotos">Fotos para el teléfono de la portada (opcional; desde el panel llegan solas)</label><input id="t-fotos" type="file" multiple accept="image/jpeg,image/png,image/webp">
   <p class="m" id="falta" role="status"></p>
   <button class="btn gold" id="imprimir" type="button">Imprimir tarjeta y sobre</button>
@@ -33,6 +32,7 @@
  </div>
  <div class="vistas"><div class="vista"><div class="hoja" id="h1"></div></div><div class="vista"><div class="hoja" id="h2"></div></div></div>
 </main>
+<script src="config.js"></script>
 <script src="qr.js"></script>
 <script src="tarjeta.js"></script>
 </body>

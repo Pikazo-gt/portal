@@ -255,3 +255,16 @@ body.fuera{padding-bottom:0;background:var(--navy)}
 .com input,.com textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff}.com textarea{min-height:80px}
 .pasosp{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.pasosp span{font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:#eceaf3;color:#8a86a3}
 .pasosp span.si{background:var(--navy);color:#fff}.pasosp span.no{background:#fde2e2;color:#9b1c1c}
+
+/* Carga del perfil: la carita de PIKAZO */
+.carga{min-height:62vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 20px;color:#201452}
+.carga svg{width:min(46vw,170px);height:auto;overflow:visible}
+.carga p{font-weight:700;font-size:18px;margin:18px 0 6px}.carga small{color:#5a5478;max-width:300px;line-height:1.45}
+.carga .ojo,.carga .sonrisa,.carga .bola{transform-box:fill-box;transform-origin:center}.carga .cara{transform-box:view-box;transform-origin:372px 235px}
+.carga .ojo{animation:cOjo 2.6s ease-in-out infinite}.carga .od{animation-delay:.09s}
+.carga .sonrisa{animation:cSonrisa 2.6s ease-out infinite}.carga .bola{animation:cBola 2.6s ease-out infinite}.carga .cara{animation:cCara 2.6s ease-in-out infinite}
+@keyframes cOjo{0%{transform:scale(0)}8%{transform:scale(1.18)}12%,30%{transform:scale(1)}33%{transform:scaleY(.07)}36%,64%{transform:scale(1)}67%{transform:scaleY(.07)}70%,92%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes cSonrisa{0%,38%{transform:scale(.08,.25);opacity:0}46%{transform:scale(1.06);opacity:1}50%,92%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes cBola{0%,48%{transform:scale(0)}54%{transform:scale(1.12)}58%,92%{transform:scale(1)}100%{transform:scale(0)}}
+@keyframes cCara{0%,58%{transform:rotate(0)}66%,80%{transform:rotate(-9deg) translate(-12px,5px)}88%,100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.carga .ojo,.carga .sonrisa,.carga .bola,.carga .cara{animation:none}}

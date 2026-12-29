@@ -260,7 +260,7 @@ function vComunidad() {
 const VECES = 2, NOV_ID = '2';   /* al cambiar NOVEDADES, subir NOV_ID: se muestran una vez a cada quien */
 const NOVEDADES = [['Pago con tarjeta', 'Un toque y se abre la página segura de pago.'], ['Carrito', 'Para juntar varias piezas y pagarlas de una sola vez.'], ['Mi baúl', 'Lo comprado queda 30 días para descargar. Lo que ya no interesa se puede eliminar.']];
 const PASOS = [
-  ['.rbar', 'La fecha se elige aquí', 'Muestra cómo se verá el perfil desde hoy hasta ese día. Se puede cambiar en cualquier momento.'],
+  ['.rbar', 'La fecha ya viene puesta', 'Se muestran los próximos 2 meses. Si quiere ver menos, toque «Cambiar fecha».'],
   ['.tabs', 'Las redes en un solo lugar', 'Instagram, Facebook, TikTok y WhatsApp: así quedaría cada una.'],
   ['.phone .grid [data-open], .phone [data-open]', 'Cada pieza se puede tocar', 'Se abre en grande, para pagarla o juntarla con otras.'],
   ['.bar .in', 'El carrito', 'Aquí se junta lo elegido. Al tocarlo se ven o quitan piezas, y todo se paga en un toque.'],
@@ -316,10 +316,15 @@ function vRango() {
   return `<div class="login"><div class="card"><h1>¿Hasta qué fecha?</h1>
    <p>Se muestran las piezas de temporada desde hoy (${fmt(S.hoy)}) hasta la fecha elegida, las más lejanas arriba.</p>
    <label for="f-hasta">Ver mi perfil hasta el</label>
-   <input id="f-hasta" type="date" min="${S.hoy}" max="${addDays(S.hoy, 120)}" value="${esc(S.hastaTmp)}">
+   <input id="f-hasta" type="date" min="${S.hoy}" max="${addDays(S.hoy, 120)}" value="${esc(S.hastaTmp || fechaInicial())}">
    ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}
    <button class="btn" data-range ${S.busy ? 'disabled' : ''}>${S.busy ? 'Preparando el perfil…' : 'Ver mi perfil'}</button>
-   <p class="note">La fecha es obligatoria: define qué temporadas se muestran.</p></div></div>`;
+   <p class="note">Si no elige otra, se muestran los próximos 2 meses.</p></div></div>`;
+}
+const kHasta = () => 'pikazo_hasta_' + S.user;   // la última fecha que eligió en este dispositivo: al recargar no se pierde
+function fechaInicial() {   // la que eligió antes, si todavía sirve; si no, 2 meses hacia adelante
+  const g = lee(kHasta()) || '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(g) && day(g) >= day(S.hoy) && day(g) <= day(S.hoy) + 120 ? g : addDays(S.hoy, 60);
 }
 function vMain() {
   const T = [['ig', 'Instagram'], ['fb', 'Facebook'], ['tt', 'TikTok'], ['wa', 'WhatsApp'], ['pk', 'Packs'], ['ba', 'Mi baúl'], ['pe', 'Mis pedidos'], ['co', 'Comunidad']];
@@ -441,19 +446,19 @@ async function entrar() {
   Object.assign(S, { logged: true, token: r.token, hoy: r.hoy }); CLIENT.nombre = esc(r.nombre);
   pon('pikazo_sesion', JSON.stringify({ token: r.token, user: u, nombre: r.nombre }));
   bienvenida(); render();
-  if (S.retorno) volvioDePagar();
+  if (S.retorno) volvioDePagar(); else verPerfil(fechaInicial(), true);   // entra directo a su perfil con la fecha ya puesta
 }
-async function verPerfil(guardada) {
+async function verPerfil(guardada, avisos) {
   if (S.busy) return;
-  const h = guardada || $('f-hasta').value; S.hastaTmp = h;
+  const h = guardada || ($('f-hasta') || {}).value || fechaInicial(); S.hastaTmp = h;
   if (!h || day(h) < day(S.hoy) || day(h) > day(S.hoy) + 120) { S.err = 'La fecha debe estar entre hoy y el ' + fmt(addDays(S.hoy, 120)) + '.'; return render(); }
   S.err = ''; S.busy = 'perfil'; render();
   const r = await llamar('perfil', { hasta: h }); S.busy = '';
   if (!r) return;
   if (r.error) { S.err = r.error; return render(); }
-  TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null }); leerCarrito();
+  TARJETA = r.tarjeta !== false; cargar(r); Object.assign(S, { hoy: r.hoy, hasta: r.hasta, tab: 'ig', sel: [], pack: null }); leerCarrito(); pon(kHasta(), r.hasta);
   if (S.toca) { S.paso = 0; S.toca = false; }
-  scrollTo(0, 0); render(); if (!guardada) setTimeout(ofrecerAvisos, 1500);   // al regresar de pagar no se interrumpe
+  scrollTo(0, 0); render(); if (!guardada || avisos) setTimeout(ofrecerAvisos, 1500);   // al regresar de pagar no se interrumpe
 }
 async function abrirPieza(id) {
   S.sheet = id; render();
@@ -518,7 +523,7 @@ async function volvioDePagar() {
   if (e === 'Pagado') cargarCompras();
 }
 let VUELTA = '';   // la fecha que estaba viendo cuando se fue a pagar: al regresar no se la pedimos otra vez
-const retomar = () => { const h = VUELTA; VUELTA = ''; if (/^\d{4}-\d{2}-\d{2}$/.test(h) && day(h) >= day(S.hoy)) verPerfil(h); };
+const retomar = () => { const h = VUELTA; VUELTA = ''; if (/^\d{4}-\d{2}-\d{2}$/.test(h) && day(h) >= day(S.hoy)) verPerfil(h); else verPerfil(fechaInicial(), true); };   // sin pedir la fecha: la última que eligió o 2 meses
 async function cargarCompras() {
   const r = await llamar('compras'); if (!r) return;
   if (r.error) return say(r.error);

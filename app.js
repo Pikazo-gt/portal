@@ -7,10 +7,10 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const vacio = () => ({ nombre: '', arroba: '', wa: '', bio: '', frase: '', colores: ['#d9d7e3'] });
 let IMG = {}, VID = {}, CLIENT = vacio(), PRECIO = {}, PACKS = {}, DESC_SUPER = 0, DESC_VISTA = [], ITEMS = [], BY = {}, COMPRAS = null, DIAS_BAUL = 30;
-const TIPO = { perfil: 'Foto de perfil', imagen: 'Imagen', historia: 'Historia', video: 'Video', portada: 'Portada destacada' };
-const PLURAL = { perfil: 'fotos de perfil', imagen: 'imágenes', historia: 'historias', video: 'videos', portada: 'portadas' };
+const TIPO = { perfil: 'Foto de perfil', imagen: 'Imagen', historia: 'Historia', video: 'Video', portada: 'Portada destacada', portada_fb: 'Portada de Facebook', portada_wa: 'Portada de WhatsApp' };
+const PLURAL = { perfil: 'fotos de perfil', imagen: 'imágenes', historia: 'historias', video: 'videos', portada: 'portadas', portada_fb: 'portadas de Facebook', portada_wa: 'portadas de WhatsApp' };
 const RED = { ig: 'Instagram', fb: 'Facebook', tt: 'TikTok', wa: 'WhatsApp' };
-const VISTA = { ig: ['perfil', 'imagen', 'historia', 'portada'], fb: ['perfil', 'imagen'], tt: ['perfil', 'video'], wa: ['perfil', 'imagen', 'historia'] };
+const VISTA = { ig: ['perfil', 'imagen', 'historia', 'portada'], fb: ['perfil', 'imagen', 'portada_fb'], tt: ['perfil', 'video'], wa: ['perfil', 'imagen', 'historia', 'portada_wa'] };
 const foto = u => /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u || '') ? u : '';
 const corto = p => { if (p.corto) return p.corto; const w = String(p.n).split(' ').slice(0, 2).join(' '); return w.length > 12 ? w.slice(0, 11) + '…' : w; };
 function cargar(d) {
@@ -99,7 +99,8 @@ function vIG() {
 }
 function vFB() {
   const posts = ofT('imagen'), cab = `<div class="ph">${av()}<b>${CLIENT.nombre}</b></div>`;
-  return `<div class="fb"><div class="cover" style="background:${CLIENT.colores[0]}">${posts[0] ? im(posts[0]) : ''}</div>
+  const cv = ofT('portada_fb')[0];   // la portada de Facebook, si la hay; si no, la primera publicación de relleno
+  return `<div class="fb">${cv ? `<div ${abre(cv, 'cover real')}>${im(cv)}</div>` : `<div class="cover" style="background:${CLIENT.colores[0]}">${posts[0] ? im(posts[0]) : ''}</div>`}
    <div class="who">${avatar()}<div><b>${CLIENT.nombre}</b><span>${CLIENT.bio}</span></div></div>
    <div class="acts"><span>Enviar mensaje</span><span class="g">Me gusta</span></div>
    ${posts.map(id => `<div class="post">${cab}<p>${BY[id].texto}</p><div ${abre(id)}><img class="big" src="${IMG[id]}" alt="${BY[id].n}"></div></div>`).join('')}
@@ -112,8 +113,8 @@ function vTT() {
    <div class="grid">${vids.map(id => `<div ${abre(id, 'vid')}>${im(id)}<span class="pl">▶ Ver</span></div>`).join('')}${relleno(vids.length, 9, 3)}</div></div>`;
 }
 function vWA() {
-  const posts = ofT('imagen');
-  return `<div class="wa"><div class="bar2">${avatar()}<div><b>${CLIENT.nombre}</b><span>Cuenta de empresa · ${CLIENT.wa}</span></div></div>
+  const posts = ofT('imagen'), cv = ofT('portada_wa')[0];
+  return `<div class="wa">${cv ? `<div ${abre(cv, 'cover')}>${im(cv)}</div>` : ''}<div class="bar2">${avatar()}<div><b>${CLIENT.nombre}</b><span>Cuenta de empresa · ${CLIENT.wa}</span></div></div>
    <div class="sec">Estados</div><div class="st">${redondas(ofT('historia'))}</div>
    <div class="sec">Catálogo</div>
    <div class="cat">${posts.map(id => `<div ${abre(id)}>${im(id)}<span>${BY[id].n}</span></div>`).join('')}${relleno(posts.length, 6, 2)}</div>

@@ -79,7 +79,7 @@ function hojaTarjeta() {   // abierta 200 x 150 mm con 3 mm de sangrado; se dobl
   return `<div class="a" style="left:${X - 3}mm;top:${Y - 3}mm;width:206mm;height:156mm;overflow:hidden">${reverso()}${frente()}</div>${m}
    <div class="a" style="left:0;right:0;top:12mm;text-align:center;font:500 8.5pt Inter,sans-serif;color:#555">Tarjeta: cortar por las esquinas, doblar al centro hacia atrás y pegar</div>`;
 }
-const SOLAPA = { fondo: '#5B3FD3', placa: '#FFFFFF' };
+const SOLAPA = { fondo: '#FFD302', placa: '' };   // amarilla, elegida por PIKAZO; sobre un fondo oscuro, poner en «placa» el color de la hoja detrás del logo
 function hojaSobre() {   // se dibuja vertical y se gira para que las dos hojas salgan horizontales
   const W = 157, H = 107, A = 50, B = 102, S = 14, X = (215.9 - W) / 2, Y = 9 + A, R = X + W, N = Y + H;
   const c = `M${X} ${Y}V${Y - A + 8}Q${X} ${Y - A} ${X + 8} ${Y - A}H${R - 34}Q${R} ${Y - A} ${R} ${Y - A + 34}V${Y}L${R + S} ${Y + 6}V${N - 6}L${R} ${N}V${N + B}H${X}V${N}L${X - S} ${N - 6}V${Y + 6}Z`;

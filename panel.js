@@ -24,6 +24,10 @@ async function llamar(accion, d, ms = 90000) {
 }
 function salir() { llamar('salir'); try { sessionStorage.removeItem('pikazo_admin'); } catch (e) { /* nada */ } location.replace('./'); }
 
+const fotoChica = (uri, max) => new Promise(ok => {   // para que las fotos quepan de una página a otra
+  const i = new Image(); i.onerror = () => ok(''); i.onload = () => { const k = Math.min(1, max / Math.min(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .86)); }; i.src = uri;
+});
+
 /* ===== Vistas ===== */
 const v = (id, l, val, extra = '') => `<label for="${id}">${l}</label><input id="${id}" value="${esc(val)}" ${extra}>`;
 function vClientes() {
@@ -49,7 +53,8 @@ function vCliente() {
    <button class="btn" data-guardar ${S.busy ? 'disabled' : ''}>${S.busy === 'guardar' ? 'Guardando…' : 'Guardar datos'}</button>
    ${S.nuevo ? '' : `<button class="btn ghost" data-clave ${S.busy ? 'disabled' : ''}>${c.clave ? 'Darle una clave nueva' : 'Crear su clave'}</button>
    ${S.clave ? `<p class="m">Clave nueva de ${esc(c.usuario)}. Solo se ve ahora: hay que copiarla.</p><div class="clave">${esc(S.clave)}</div>
-     <button class="btn gold" data-copiar>Copiar mensaje para el cliente</button>` : ''}`}</div>
+     <button class="btn gold" data-copiar>Copiar mensaje para el cliente</button>` : ''}
+   <button class="btn ghost" data-tarjeta ${S.busy || !S.piezas ? 'disabled' : ''}>${S.busy === 'tarjeta' ? 'Preparando…' : 'Hacer tarjeta con QR'}</button>`}</div>
   ${S.nuevo ? '' : `<div class="pn"><h2>Subir archivos</h2><p class="m">Van a la carpeta del cliente y quedan como piezas de su portafolio.</p>
    <label for="u-tipo">Tipo</label><select id="u-tipo">${Object.entries(TIPO).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
    <label for="u-temp">Temporada</label><select id="u-temp"><option value="">Sin temporada (siempre visible)</option>${temps}</select>
@@ -303,6 +308,13 @@ const ACC = {
   async copiar() {
     const t = `Hola, ¿qué tal? Soy de PIKAZO. Sus publicaciones ya están en Mi portafolio: https://pikazo-gt.github.io/portal/\nUsuario: ${S.cli.usuario}\nClave: ${S.clave}`;
     try { await navigator.clipboard.writeText(t); say('Mensaje copiado.'); } catch (e) { say('No se pudo copiar: la clave está arriba.'); }
+  },
+  async tarjeta() {   // lleva nombre, usuario, fotos chicas y la clave (si se acaba de crear) a la página de la tarjeta; la clave se borra de ahí al abrirla
+    const c = S.cli, n = { perfil: 0, imagen: 0, portada: 0 }, tope = { perfil: 1, imagen: 12, portada: 4 }; S.busy = 'tarjeta'; render();
+    const piezas = []; for (const p of S.piezas) if (p.activo === 'si') { const usa = p.t in tope && foto(p.uri) && n[p.t] < tope[p.t]; if (usa) n[p.t]++; piezas.push({ t: p.t, n: p.n, corto: p.corto || '', uri: usa ? await fotoChica(p.uri, p.t === 'imagen' ? 420 : 240) : '' }); }
+    S.busy = '';
+    try { sessionStorage.setItem('pikazo_tarjeta', JSON.stringify({ nombre: c.nombre, usuario: c.usuario, clave: S.clave || '', bio: c.bio, colores: c.colores.match(/#[0-9a-f]{6}/gi) || [], piezas })); location.assign('tarjeta.html'); }
+    catch (e) { say('No se pudo preparar la tarjeta en este navegador.'); render(); }
   },
   subir,
   async leer() { S.busy = 'leer'; render(); const r = await llamar('a_leer_carpeta', { usuario: S.cli.usuario }); S.busy = ''; say(r ? r.error || `${r.nuevas} pieza(s) nuevas desde «${r.carpeta}».` : ''); await cargar(); cargarPiezas(); },

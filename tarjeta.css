@@ -1,0 +1,23 @@
+/* Tarjeta de acceso (100 x 150 mm doblada) y sobre (157 x 107 mm), cada uno en una hoja carta horizontal */
+.tj .ph a{color:var(--gold);font-weight:600;text-decoration:none}
+.vistas{padding:0 12px 30px;display:grid;gap:14px}
+.vista{background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(15,27,61,.1);overflow:hidden;width:100%}
+.hoja{position:relative;contain:size layout paint;width:279.4mm;height:215.9mm;background:#fff;overflow:hidden;zoom:var(--z,.33);font-family:Inter,system-ui,sans-serif;color:#201452;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-align:left}
+.hoja *{box-sizing:border-box}.hoja .a{position:absolute}.hoja img{display:block;max-width:none}.hoja svg{overflow:visible}
+.hoja .t{font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800;letter-spacing:-.02em}
+.hoja .mk{display:inline-block;border-radius:1.2mm;padding:0 1.6mm .4mm;margin-left:-.4mm}
+.hoja .pil{display:inline-block;border-radius:9mm;font-weight:700;white-space:nowrap}
+.cara{position:absolute;top:0;width:103mm;height:156mm;overflow:hidden}
+.tel{position:absolute;background:#120a30;border-radius:7mm;padding:2mm;box-shadow:0 2mm 6mm rgba(20,10,60,.35)}
+.tel .in{width:100%;height:100%;border-radius:5.2mm;overflow:hidden;background:#fff;padding:3.4mm 0 0;font-size:5.6pt;line-height:1.35;color:#1b1b1f}
+.tel .av{width:13mm;height:13mm;border-radius:50%;border:.5mm solid #D10073;padding:.5mm;flex:none}.tel .av img,.tel .av i{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.tel .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:.4mm;margin-top:2mm}.tel .gr>*{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.tel .ds{display:flex;gap:1.6mm;padding:0 3mm;margin-top:1.6mm}.tel .ds div{width:8.6mm;flex:none;text-align:center;font-size:4.8pt;white-space:nowrap;overflow:hidden}.tel .ds img{width:8.6mm;height:8.6mm;border-radius:50%;object-fit:cover;margin-bottom:.4mm}
+.post{position:absolute;border-radius:2.4mm;overflow:hidden;box-shadow:0 1.4mm 4mm rgba(20,10,60,.35);background:#fff}.post img,.post i{width:100%;height:100%;object-fit:cover;display:block}
+@media (min-width:900px){.tj .wrap{max-width:1120px}}
+@page{size:279.4mm 215.9mm;margin:0}
+@media print{
+ html,body.tj,.tj .wrap{display:block!important;margin:0!important;padding:0!important;background:#fff!important;max-width:none!important;width:auto!important}
+ .tj .ph,#datos{display:none!important}.vistas{display:block;padding:0}
+ .vista{box-shadow:none;border-radius:0;width:279.4mm;height:215.6mm;overflow:hidden}.vista:last-child{break-before:page;height:214mm}.hoja{zoom:1!important}
+}

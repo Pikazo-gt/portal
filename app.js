@@ -186,15 +186,16 @@ const vPrimer = () => `<div class="primer"><b>Antes del primer pago</b><ul>
 
 /* ===== Mi baúl ===== */
 function vBaul(solo) {   // solo: una compra (la pantalla de «Pago confirmado»)
-  const cab = (solo ? '' : '<div class="hello"><h2>Mi baúl</h2><p>Las compras en alta calidad.</p></div>') + `<div class="aviso"><b>Hay que descargar y guardar los archivos: a los ${DIAS_BAUL} días se borran de aquí.</b> Los días cuentan desde el pago, aunque la temporada ya haya terminado.</div>`;
+  const cab = (solo ? '' : '<div class="hello"><h2>Mi baúl</h2><p>Las compras y los obsequios, en alta calidad.</p></div>') + `<div class="aviso"><b>Hay que descargar y guardar los archivos: a los ${DIAS_BAUL} días se borran de aquí.</b> Los días cuentan desde el pago o desde que se dio el obsequio, aunque la temporada ya haya terminado.</div>`;
   if (!COMPRAS) return cab + '<div class="empty">Cargando…</div>';
   const lista = COMPRAS.filter(c => solo ? c.codigo === solo : c.estado !== 'Cancelada');
   if (!lista.length) return cab + '<div class="empty">Todavía no hay compras. Al tocar una pieza se puede pagar con tarjeta.</div>';
   const una = c => {
     const viva = c.estado === 'Pagado' && c.quedan >= 0, pronto = viva && c.quedan <= 5;
     const et = viva ? (c.quedan === 0 ? 'Se borra hoy' : c.quedan === 1 ? 'Queda 1 día' : 'Quedan ' + c.quedan + ' días') : c.estado === 'Pagado' ? 'Terminó' : esc(c.estado);
-    return `<div class="bau"><div class="h"><b>${esc(c.codigo)} · ${Q(c.total)}</b><span class="q ${pronto ? 'y' : viva ? '' : 'g'}">${et}</span></div>
-      <small class="meta">${viva ? `Pagado el ${fmt(c.pago)} · disponible hasta el ${fmt(c.vence)}` : `Pedido el ${fmt(c.fecha)} · ${esc(c.pack)}`}</small>
+    const reg = c.estado === 'Pagado' && c.total === 0;   // obsequio de PIKAZO: sin código ni Q0, con su nombre y su valor
+    return `<div class="bau"><div class="h"><b>${reg ? esc(c.pack) : `${esc(c.codigo)} · ${Q(c.total)}`}</b><span class="q ${pronto ? 'y' : viva ? '' : 'g'}">${et}</span></div>
+      <small class="meta">${viva ? `${reg ? 'De parte de PIKAZO' : `Pagado el ${fmt(c.pago)}`} · disponible hasta el ${fmt(c.vence)}` : `Pedido el ${fmt(c.fecha)} · ${esc(c.pack)}`}</small>
       ${pronto ? '<div class="msgbox">Quedan pocos días para descargar estos archivos y guardarlos en el celular o la computadora.</div>' : ''}
       ${c.piezas.map(p => { const k = c.codigo + '|' + p.id; return `<div class="li">${foto(p.uri) ? `<img src="${foto(p.uri)}" alt="">` : viva ? '<div class="sin"></div>' : ''}<span>${esc(p.n)}<br><small class="meta">${esc(TIPO[p.t] || '')}</small></span>${viva ? `<button data-bajar="${esc(k)}" ${S.busy ? 'disabled' : ''}>${S.busy === k ? '<span id="avance">Preparando…</span>' : 'Descargar'}</button>` : ''}</div>`; }).join('')}
       ${c.link ? `<a class="btn gold" data-pagar href="${esc(c.link)}">Pagar con tarjeta</a><button class="btn ghost" data-revc="${esc(c.codigo)}">Ya pagué: revisar</button>` : c.estado === 'Pendiente' ? '<p class="note">PIKAZO enviará el link de pago por WhatsApp.</p>' : ''}
@@ -309,7 +310,7 @@ function vLogin() {
    <div class="caja"><div class="hoja" aria-hidden="true"></div><div class="card"><h2>Mi portafolio</h2>
    <label for="u">Usuario</label><input id="u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(S.user)}">
    <label for="p">Clave</label><input id="p" type="password" autocomplete="current-password">
-   ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : ''}
+   ${S.err ? `<div class="msgbox" role="alert">${esc(S.err)}</div>` : S.qr ? '<p class="cod">Su usuario y su clave ya están puestos. Solo toque «Entrar».</p>' : ''}
    <button class="btn gold" data-login ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : 'Entrar'}</button>
    <p class="cod">¿Sin código de cliente? <a href="${instalada() ? WA + encodeURIComponent('Hola Pikazo, quiero mi código de cliente para ver Mi portafolio. Mi negocio es: ') : WEB + '#codigo'}">Pedirlo aquí</a></p></div></div></div></section>`;
 }
@@ -409,7 +410,7 @@ function render() {
   const filas = [...document.querySelectorAll('.phone .row, .phone .st')].map(x => x.scrollLeft), hs = document.querySelector('.sheet'), hy = hs ? hs.scrollTop : 0;
   const pie = `<footer class="pie">${instalada() ? '' : '<button data-inst>Agregar a la pantalla de inicio</button>'}${S.logged ? '<button data-avisos>Avisos</button>' : ''}<button data-buscar>Buscar actualizaciones</button>${S.logged ? '<button data-salir>Salir</button>' : ''}<div>Versión ${esc(window.VERSION)}</div></footer>`;
   $('app').innerHTML = (S.dueno ? vDueno() : !S.logged ? vLogin() : S.retorno ? vRetorno() : !S.hasta ? vRango() : vMain()) + (S.logged && !S.dueno ? pie : vPieWeb()) + (S.logged && S.hasta && !['ba', 'co', 'pe'].includes(S.tab) ? vBar() : '') + vSheet() + (S.logged ? vBienvenida() : '');
-  document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; });
+  document.querySelectorAll('.phone .row, .phone .st').forEach((x, i) => { x.scrollLeft = filas[i] || 0; }); ponerQr();
   const h2 = document.querySelector('.sheet'); if (h2) h2.scrollTop = hy;
   document.body.style.overflow = abierta() ? 'hidden' : '';
   const t = document.querySelector('.tab.on'); if (t) t.parentNode.scrollLeft = t.offsetLeft - (t.parentNode.clientWidth - t.offsetWidth) / 2;
@@ -437,13 +438,21 @@ function setPack(k) {
   if (packFalta().length) { S.tab = k === 'p1' ? 'tt' : 'ig'; scrollTo(0, 0); say(k === 'p1' ? 'Falta elegir 1 video aquí y 3 imágenes en Instagram.' : 'Falta elegir 5 historias.'); }
   render();
 }
+/* La tarjeta impresa trae un QR con usuario y clave después de «#e=» (esa parte no viaja al servidor). Se quita de la dirección al entrar. */
+const sinHash = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* nada */ } };
+function leerQr() {
+  const m = /^#e=([A-Za-z0-9_-]{4,400})$/.exec(location.hash); if (!m) return null;
+  try { const [u, c] = new TextDecoder().decode(aBytes(m[1].replace(/-/g, '+').replace(/_/g, '/'))).split('\n'); return /^[a-z0-9._-]{2,40}$/.test(u) && c ? { u, c } : null; } catch (e) { return null; }
+}
+const ponerQr = () => { if (S.qr && !S.logged && $('p')) { $('u').value = S.qr.u; $('p').value = S.qr.c; } };
 async function entrar() {
   if (S.busy) return;
   const u = $('u').value.trim().toLowerCase(), c = $('p').value;
-  S.user = u; S.err = ''; S.busy = 'login'; render();
+  S.user = u; S.err = ''; S.busy = 'login'; if (S.qr) S.qr = { u, c }; render();
   const r = await llamar('login', { usuario: u, clave: c }); S.busy = '';
   if (!r || r.error) { S.err = r ? r.error : 'No se pudo entrar. Hay que intentar de nuevo.'; return render(); }
   if (r.admin) { try { sessionStorage.setItem('pikazo_admin', r.token); } catch (e) { /* nada */ } S.user = ''; return location.assign('panel.html'); }   // PIKAZO entra a su panel
+  if (S.qr) { S.qr = null; sinHash(); }
   Object.assign(S, { logged: true, token: r.token, hoy: r.hoy }); CLIENT.nombre = esc(r.nombre);
   pon('pikazo_sesion', JSON.stringify({ token: r.token, user: u, nombre: r.nombre }));
   bienvenida(); render();
@@ -646,5 +655,7 @@ try { const s = JSON.parse(lee('pikazo_sesion') || 'null'); if (s && s.token) { 
 try { const p = new URLSearchParams(location.search).get('pago'); if (/^SOL-\d{4,}$/.test(p || '')) S.retorno = p; } catch (e) { /* nada */ }
 if (S.logged) { VUELTA = lee('pikazo_vuelta') || ''; quita('pikazo_vuelta'); }
 try { const d = new URLSearchParams(location.search).get('dueno'); if (/^[a-z0-9]{24}$/.test(d || '')) S.dueno = d; } catch (e) { /* nada */ }
+{ const q = leerQr(); if (q) { if (S.logged && S.user === q.u) sinHash(); else { if (S.logged) salir(); S.qr = q; S.user = q.u; } } }   // QR de la tarjeta; si había otra cuenta abierta, entra con la del QR
 render();
+addEventListener('hashchange', () => { if (leerQr()) location.reload(); });
 if (S.logged && !S.dueno) { if (S.retorno) volvioDePagar(); else retomar(); }

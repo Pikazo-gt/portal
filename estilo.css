@@ -256,8 +256,11 @@ body.fuera{padding-bottom:0;background:var(--navy)}
 .pasosp{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.pasosp span{font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:#eceaf3;color:#8a86a3}
 .pasosp span.si{background:var(--navy);color:#fff}.pasosp span.no{background:#fde2e2;color:#9b1c1c}
 
-/* Carga del perfil: la cara del logo de PIKAZO (la animación va en app.js, igual a la de las invitaciones) */
-.cargap{min-height:62vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 20px;color:#201452}
-.cargap svg{width:min(46vw,170px);height:auto;overflow:visible}
-.cargap p{font-weight:700;font-size:18px;margin:18px 0 6px}.cargap small{color:#5a5478;max-width:300px;line-height:1.45}
-.cargap .ojo,.cargap .sonrisa,.cargap .bola{transform-box:fill-box;transform-origin:center}.cargap .cara{transform-box:view-box;transform-origin:372px 235px}
+/* Carga del perfil: la animación del logo de las invitaciones, a pantalla completa */
+.cargal{position:fixed;inset:0;z-index:50;background:#201452;overflow:hidden}
+.cargal .lv{position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none;transition:opacity .8s ease,transform .9s cubic-bezier(.6,0,.2,1)}
+.cargal .lvb{position:absolute;inset:0;background:#fff;opacity:0}
+.cargal .lv svg{position:relative;width:min(82vw,52dvh,440px);height:auto;margin-top:-6dvh;overflow:visible}
+.cargal .lv .ojo,.cargal .lv .sonrisa,.cargal .lv .bola,.cargal .lv .iso{transform-box:fill-box;transform-origin:center}.cargal .lv .cam{transform-box:view-box;transform-origin:0 0}.cargal .lv .cara{transform-box:view-box;transform-origin:372px 235px}.cargal .lv .cometa,.cargal .lv .cola,.cargal .lv .aro{stroke-dasharray:0 2}.cargal .lv .aro{transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)}
+.cargat{position:absolute;left:50%;bottom:max(28px,6dvh);transform:translateX(-50%);z-index:3;margin:0;width:min(88vw,340px);padding:12px 16px;border-radius:16px;background:#fff;color:#201452;text-align:center;font-weight:700;font-size:16px;box-shadow:0 6px 24px rgba(32,20,82,.18)}
+.cargat small{display:block;margin-top:4px;font-weight:400;font-size:12.5px;color:#5a5478;line-height:1.4}

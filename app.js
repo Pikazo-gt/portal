@@ -263,12 +263,10 @@ function vTalentos() {
   if (L === null) return '<div class="hello"><h2>Talentos</h2><p>Cargando…</p></div>';
   const cats = ['Todos'].concat([...new Set([].concat(...L.map(catsTal)))].filter(c => c !== 'Otro').sort((a, b) => a.localeCompare(b, 'es')));
   const V = L.filter(x => TALS.filtro === 'Todos' || catsTal(x).indexOf(TALS.filtro) >= 0);
-  const desde = x => { const p = (x.precios || []).map(y => Number(y.desde)).filter(n => n > 0); return p.length ? Math.min(...p) : 0; };
   return `<div class="hello"><h2>Talentos</h2><p>Personas de confianza para su negocio o su evento. PIKAZO coordina todo: escríbanos y se lo dejamos listo.</p></div>
    <div class="tals"><div class="tchips">${cats.map(c => `<button class="tchip ${c === TALS.filtro ? 'on' : ''}" data-tcat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
    ${V.length ? V.map((x, i) => `<article class="tal" style="--d:${Math.min(i, 6) * 60}ms">${fotoTal(x.foto) ? `<div class="tav" style="background-image:url('${fotoTal(x.foto)}')"></div>` : `<div class="tav ini">${esc(String(x.nombre).trim().charAt(0))}</div>`}
      <div class="tin"><b>${esc(x.nombre)}</b><em>${esc(x.dedica)}</em>${String(x.insignias || '').split(',').map(y => y.trim()).filter(Boolean).slice(0, 3).map(y => `<span class="tins">${esc(y)}</span>`).join('')}
-     ${desde(x) ? `<small>Desde ${Q(desde(x))}</small>` : ''}
      <div class="tacc"><a href="${WEB}talento.html?t=${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">Ver perfil</a><a href="${WA}${encodeURIComponent('Hola PIKAZO, me interesa contratar a ' + x.nombre + '.')}" target="_blank" rel="noopener noreferrer">Consultar con PIKAZO</a></div></div></article>`).join('') : '<p class="note">Pronto habrá más talentos aquí.</p>'}
    <p class="note"><a href="${WEB}">Ir a la página principal de PIKAZO</a></p></div>`;
 }

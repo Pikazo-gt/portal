@@ -79,23 +79,26 @@ function hojaTarjeta() {   // abierta 200 x 150 mm con 3 mm de sangrado; se dobl
   return `<div class="a" style="left:${X - 3}mm;top:${Y - 3}mm;width:206mm;height:156mm;overflow:hidden">${reverso()}${frente()}</div>${m}
    <div class="a" style="left:0;right:0;top:12mm;text-align:center;font:500 8.5pt Inter,sans-serif;color:#555">Tarjeta: cortar por las esquinas, doblar al centro hacia atrás y pegar</div>`;
 }
+const SOLAPA = { fondo: '#5B3FD3', placa: '#FFFFFF' };
 function hojaSobre() {   // se dibuja vertical y se gira para que las dos hojas salgan horizontales
   const W = 157, H = 107, A = 50, B = 102, S = 14, X = (215.9 - W) / 2, Y = 9 + A, R = X + W, N = Y + H;
   const c = `M${X} ${Y}V${Y - A + 8}Q${X} ${Y - A} ${X + 8} ${Y - A}H${R - 34}Q${R} ${Y - A} ${R} ${Y - A + 34}V${Y}L${R + S} ${Y + 6}V${N - 6}L${R} ${N}V${N + B}H${X}V${N}L${X - S} ${N - 6}V${Y + 6}Z`;
   const sol = `M${X} ${Y + .4}V${Y - A + 8}Q${X} ${Y - A} ${X + 8} ${Y - A}H${R - 34}Q${R} ${Y - A} ${R} ${Y - A + 34}V${Y + .4}Z`;
+  const CX = X + W / 2, CY = Y - A / 2 - 1, P = 12.4, q = 10.4;   // el logo va sobre una hoja más clara para que su cuadro azul se distinga
+  const placa = SOLAPA.placa ? `<path d="M${CX + P} ${CY + P}H${CX - P + q}A${q} ${q} 0 0 1 ${CX - P} ${CY + P - q}V${CY - P}H${CX + P - q}A${q} ${q} 0 0 1 ${CX + P} ${CY - P + q}Z" fill="${SOLAPA.placa}"/>` : '';
   const g = (x, y, r, t) => `<text transform="translate(${x} ${y}) rotate(${r})">${t}</text>`;
   return `<div class="a" style="left:0;top:215.9mm;width:215.9mm;height:279.4mm;transform-origin:0 0;transform:rotate(-90deg)">
    <div class="a" style="left:${X}mm;top:${Y}mm;width:${W}mm;height:${H}mm;overflow:hidden;background:#fff">
     ${mancha(-20, -26, 74, 58, '#FFE35C', '42% 58% 63% 37%/45% 41% 59% 55%')}${mancha(118, -20, 60, 50, '#ECE9F5', '55% 45% 33% 67%/61% 35% 65% 39%')}
     <i class="a" style="left:-27mm;bottom:-27mm;width:54mm;height:54mm;border-radius:50%;background:#5B3FD3"></i>
-    ${conf('tri', 122, 16, 7, '#D10073', 16)}${conf('circ', 136, 27, 5, '#FFD302')}${conf('pil', 108, 27, 8, '#5B3FD3', 26)}${conf('medio', 34, 88, 7, '#D10073', -20)}
+    ${conf('tri', 122, 16, 7, '#201452', 16)}${conf('circ', 136, 27, 5, '#FFD302')}${conf('pil', 108, 27, 8, '#5B3FD3', 26)}${conf('medio', 34, 88, 7, '#FFD302', -20)}
     <span class="a pil" style="left:16mm;top:29mm;background:#201452;color:#fff;font-size:11pt;padding:1.4mm 4.4mm;line-height:1.3">Para</span>
     <div class="a t" style="left:16mm;top:41mm;width:134mm;font-size:${tam(D.nombre, 34, 19, 15)}pt;line-height:1.12;color:#201452">${esc(D.nombre)}</div>
     <img class="a" src="img/logo.svg" alt="PIKAZO" style="right:11mm;bottom:10mm;height:21mm"></div>
-   <svg class="a" style="left:0;top:0;width:215.9mm;height:279.4mm" viewBox="0 0 215.9 279.4"><path d="${sol}" fill="#D10073"/><path d="${c}" fill="none" stroke="#6f6a88" stroke-width=".25"/>
+   <svg class="a" style="left:0;top:0;width:215.9mm;height:279.4mm" viewBox="0 0 215.9 279.4"><path d="${sol}" fill="${SOLAPA.fondo}"/>${placa}<path d="${c}" fill="none" stroke="#6f6a88" stroke-width=".25"/>
     <g stroke="#6f6a88" stroke-width=".25" stroke-dasharray="1.6 1.2"><path d="M${X} ${Y}V${N}M${R} ${Y}V${N}M${X} ${N}H${R}"/><path d="M${X - S - 9} ${Y}H${X - S - 1}M${R + S + 1} ${Y}h8M${X - S - 9} ${N}H${X - S - 1}M${R + S + 1} ${N}h8"/></g>
     <g font-family="Inter" font-size="2.9" fill="#5a5478" text-anchor="middle">${g(X - 6, Y + H / 2, -90, 'pegamento')}${g(R + 6, Y + H / 2, 90, 'pegamento')}${g(R + 11, N + B / 2, 90, 'Sobre: cortar por la línea continua y doblar por')}${g(R + 6.8, N + B / 2, 90, 'las punteadas. Esta parte se pega sobre las pestañas.')}</g></svg>
-   <img class="a" src="img/iso.svg" alt="" style="left:${X + W / 2 - 9}mm;top:${Y - A + 14}mm;width:18mm;transform:rotate(180deg)"></div>`;
+   <img class="a" src="img/iso.svg" alt="" style="left:${CX - 10}mm;top:${CY - 10}mm;width:20mm;transform:rotate(180deg)"></div>`;
 }
 
 function dibujar() {

@@ -264,3 +264,29 @@ body.fuera{padding-bottom:0;background:var(--navy)}
 .cargal .lv .ojo,.cargal .lv .sonrisa,.cargal .lv .bola,.cargal .lv .iso{transform-box:fill-box;transform-origin:center}.cargal .lv .cam{transform-box:view-box;transform-origin:0 0}.cargal .lv .cara{transform-box:view-box;transform-origin:372px 235px}.cargal .lv .cometa,.cargal .lv .cola,.cargal .lv .aro{stroke-dasharray:0 2}.cargal .lv .aro{transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)}
 .cargat{position:absolute;left:50%;bottom:max(28px,6dvh);transform:translateX(-50%);z-index:3;margin:0;width:min(88vw,340px);padding:12px 16px;border-radius:16px;background:#fff;color:#201452;text-align:center;font-weight:700;font-size:16px;box-shadow:0 6px 24px rgba(32,20,82,.18)}
 .cargat small{display:block;margin-top:4px;font-weight:400;font-size:12.5px;color:#5a5478;line-height:1.4}
+
+/* Comunidad como muro: publicaciones de PIKAZO con su dibujo animado y reacciones */
+.muro{display:grid;gap:12px;margin-top:4px}
+.post{background:#fff;border-radius:16px;padding:14px;box-shadow:0 3px 14px rgba(15,27,61,.07);opacity:0;transform:translateY(14px);animation:postSube .5s ease forwards;animation-delay:var(--d,0ms)}
+@keyframes postSube{to{opacity:1;transform:none}}
+.post header{display:flex;align-items:center;gap:10px}.post header img{width:38px;height:38px;border-radius:50%;background:#201452;padding:5px}
+.post header b{display:block;font-size:15px}.post header small{color:var(--mut);font-size:12px}
+.post>p{font-size:15px;line-height:1.45;margin:10px 0}
+.post .dib{display:block;width:100%;height:auto;border-radius:14px}
+.reac{margin-top:8px}.rcuenta{font-size:13px;color:var(--mut);padding:2px 2px 8px;border-bottom:1px solid var(--line)}
+.rbtns{display:flex;gap:4px;margin-top:6px}.rbtn{flex:1;border:0;background:none;border-radius:10px;padding:8px 4px;font:inherit;font-size:13px;font-weight:600;color:#5a5478;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer}
+.rbtn span{font-size:17px;transition:transform .2s}.rbtn:active span{transform:scale(1.35)}.rbtn.si{background:#F1EEFF;color:#201452}.rbtn.si span{animation:rPop .35s ease}
+@keyframes rPop{50%{transform:scale(1.45)}}
+.dib *{transform-box:fill-box;transform-origin:center}
+.dib .gman{transform-box:view-box;transform-origin:160px 80px;animation:gGira 6s linear infinite}@keyframes gGira{to{transform:rotate(360deg)}}
+.dib .gaura{animation:gAura 2.2s ease-in-out infinite}@keyframes gAura{50%{transform:scale(1.08);opacity:.4}}
+.dib .gvapor path{animation:gVapor 2.4s ease-in-out infinite}.dib .gvapor path:nth-child(2){animation-delay:.4s}.dib .gvapor path:nth-child(3){animation-delay:.8s}@keyframes gVapor{0%{transform:translateY(8px);opacity:0}50%{opacity:1}100%{transform:translateY(-8px);opacity:0}}
+.dib .gtag{transform-box:view-box;transform-origin:160px 30px;animation:gTag 2.6s ease-in-out infinite}@keyframes gTag{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+.dib .gbrillo{animation:gBrillo 2.8s ease-in-out infinite}@keyframes gBrillo{0%,40%{transform:translateX(0) skewX(-18deg)}100%{transform:translateX(130px) skewX(-18deg)}}
+.dib .gtijl{transform-box:view-box;transform-origin:160px 76px;animation:gTijl 1.2s ease-in-out infinite}.dib .gtijr{transform-box:view-box;transform-origin:160px 76px;animation:gTijr 1.2s ease-in-out infinite}@keyframes gTijl{50%{transform:rotate(9deg)}}@keyframes gTijr{50%{transform:rotate(-9deg)}}
+.dib .gpaso{animation:gPaso 2.4s ease-in-out infinite}@keyframes gPaso{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}}
+.dib .gplay{animation:gPlay 1.6s ease-in-out infinite}@keyframes gPlay{50%{transform:scale(1.15)}}
+.dib .gbur1{animation:gBur 3s ease-in-out infinite}.dib .gbur2{animation:gBur 3s ease-in-out infinite;animation-delay:.6s}@keyframes gBur{0%{transform:scale(.6);opacity:0}15%,85%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+.dib .gpunto{animation:gPunto 1s ease-in-out infinite}@keyframes gPunto{50%{transform:translateY(-5px)}}
+.dib .gcheck{stroke-dasharray:1;stroke-dashoffset:1;animation:gCheck 2.6s ease infinite}@keyframes gCheck{0%,15%{stroke-dashoffset:1}50%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
+.dib .grayos{animation:gAura 1.8s ease-in-out infinite}

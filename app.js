@@ -248,10 +248,38 @@ async function cargarComunidad() {
   const [a, b] = await Promise.all([llamar('comunidad', {}), llamar('proveedores', {})]);
   COM.tips = a && Array.isArray(a.tips) ? a.tips : []; COM.prov = b && Array.isArray(b.proveedores) ? b.proveedores : []; if (S.tab === 'co') render();
 }
+/* ===== Comunidad como un muro: cada consejo es una publicación de PIKAZO con su dibujo animado y reacciones ===== */
+const NV = '#201452', AM = '#FFD302', LI = '#ECEAF3';
+const DIBUJO = {   // un dibujo pequeño por tema; se mueve con CSS (clases .g*)
+  'Horarios': `<circle cx="160" cy="80" r="52" fill="#fff" stroke="${NV}" stroke-width="7"/><g class="gman"><line x1="160" y1="80" x2="160" y2="46" stroke="${NV}" stroke-width="7" stroke-linecap="round"/></g><line x1="160" y1="80" x2="186" y2="80" stroke="${AM}" stroke-width="7" stroke-linecap="round"/><circle cx="160" cy="80" r="6" fill="${NV}"/>`,
+  'Foto de perfil': `<circle class="gaura" cx="160" cy="80" r="58" fill="none" stroke="${AM}" stroke-width="6"/><circle cx="160" cy="80" r="46" fill="${NV}"/><circle cx="160" cy="68" r="15" fill="${AM}"/><path d="M134 108a26 22 0 0 1 52 0z" fill="${AM}"/>`,
+  'Restaurantes': `<g class="gvapor" fill="none" stroke="${NV}" stroke-width="5" stroke-linecap="round" opacity=".55"><path d="M140 62c-8-10 8-16 0-26"/><path d="M160 58c-8-10 8-16 0-26"/><path d="M180 62c-8-10 8-16 0-26"/></g><ellipse cx="160" cy="104" rx="70" ry="14" fill="#fff" stroke="${NV}" stroke-width="6"/><path d="M106 100a54 30 0 0 1 108 0z" fill="${AM}"/>`,
+  'Tiendas y boutiques': `<path d="M160 24v38" stroke="${NV}" stroke-width="4"/><g class="gtag"><path d="M160 40l26 20v62h-52V60z" fill="${AM}" stroke="${NV}" stroke-width="6" stroke-linejoin="round"/><circle cx="160" cy="62" r="6" fill="${NV}"/><text x="160" y="104" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="22" fill="${NV}">Q</text></g>`,
+  'Productos y etiquetas': `<defs><clipPath id="gbot"><path d="M146 30h28v18c12 6 18 16 18 28v52h-64V76c0-12 6-22 18-28z"/></clipPath></defs><path d="M146 30h28v18c12 6 18 16 18 28v52h-64V76c0-12 6-22 18-28z" fill="#fff" stroke="${NV}" stroke-width="6" stroke-linejoin="round"/><rect x="134" y="80" width="52" height="30" fill="${AM}"/><g clip-path="url(#gbot)"><rect class="gbrillo" x="100" y="20" width="16" height="120" fill="#fff" opacity=".7" transform="skewX(-18)"/></g>`,
+  'Salones y barberías': `<g class="gtijl"><circle cx="138" cy="112" r="14" fill="none" stroke="${NV}" stroke-width="6"/><path d="M146 100l44-62" stroke="${NV}" stroke-width="7" stroke-linecap="round"/></g><g class="gtijr"><circle cx="182" cy="112" r="14" fill="none" stroke="${NV}" stroke-width="6"/><path d="M174 100l-44-62" stroke="${AM}" stroke-width="7" stroke-linecap="round"/></g><circle cx="160" cy="76" r="5" fill="${NV}"/>`,
+  'Servicios': `<line x1="96" y1="80" x2="224" y2="80" stroke="${NV}" stroke-width="5" stroke-dasharray="6 8"/>${[96, 160, 224].map((x, i) => `<g class="gpaso" style="animation-delay:${i * .45}s"><circle cx="${x}" cy="80" r="22" fill="${AM}" stroke="${NV}" stroke-width="5"/><text x="${x}" y="88" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="22" fill="${NV}">${i + 1}</text></g>`).join('')}`,
+  'Videos': `<rect x="130" y="18" width="60" height="124" rx="12" fill="${NV}"/><rect x="137" y="30" width="46" height="100" rx="6" fill="#fff"/><g class="gplay"><circle cx="160" cy="80" r="17" fill="${AM}"/><path d="M155 71l14 9-14 9z" fill="${NV}"/></g>`,
+  'Mensajes': `<g class="gbur1"><path d="M96 46h84a12 12 0 0 1 12 12v24a12 12 0 0 1-12 12h-62l-16 12v-12h-6a12 12 0 0 1-12-12V58a12 12 0 0 1 12-12z" fill="#fff" stroke="${NV}" stroke-width="5"/></g><g class="gbur2"><path d="M146 92h76a12 12 0 0 1 12 12v18a12 12 0 0 1-12 12h-4v10l-14-10h-58a12 12 0 0 1-12-12v-18a12 12 0 0 1 12-12z" fill="${AM}" stroke="${NV}" stroke-width="5"/>${[176, 190, 204].map((x, i) => `<circle class="gpunto" style="animation-delay:${i * .18}s" cx="${x}" cy="113" r="5" fill="${NV}"/>`).join('')}</g>`,
+  'Temporadas': `<rect x="114" y="30" width="92" height="100" rx="10" fill="#fff" stroke="${NV}" stroke-width="6"/><rect x="114" y="30" width="92" height="26" rx="10" fill="${NV}"/><rect x="132" y="22" width="8" height="18" rx="4" fill="${AM}"/><rect x="180" y="22" width="8" height="18" rx="4" fill="${AM}"/><path class="gcheck" d="M136 90l16 16 34-34" fill="none" stroke="${AM}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>`
+};
+const IDEA = `<path d="M160 26a34 34 0 0 0-20 62v14h40V88a34 34 0 0 0-20-62z" fill="${AM}" stroke="${NV}" stroke-width="6"/><rect x="142" y="108" width="36" height="12" rx="4" fill="${NV}"/><g class="grayos" stroke="${AM}" stroke-width="6" stroke-linecap="round"><path d="M110 50l-12-8"/><path d="M210 50l12-8"/><path d="M104 80H90"/><path d="M216 80h14"/></g>`;
+const REACS = [['sirve', '👍', 'Me sirve'], ['encanta', '❤️', 'Me encanta'], ['idea', '💡', 'Lo voy a probar']];
+const fondo = i => [LI, '#FFF6C7', '#E4F0FF'][i % 3];
+function barraReac(t) {
+  const r = t.r || {}, tot = REACS.reduce((n, [k]) => n + (r[k] || 0), 0);
+  return `<div class="rcuenta">${tot ? REACS.filter(([k]) => r[k]).map(([, e]) => e).join('') + ' ' + tot : 'Sea el primero en reaccionar'}</div>
+   <div class="rbtns">${REACS.map(([k, e, n]) => `<button class="rbtn ${t.mia === k ? 'si' : ''}" data-reac="${esc(t.id)}|${k}" aria-pressed="${t.mia === k}"><span>${e}</span>${n}</button>`).join('')}</div>`;
+}
+function postTip(t, i) {
+  return `<article class="post" style="--d:${Math.min(i, 6) * 70}ms"><header><img src="img/iso.svg" alt=""><div><b>PIKAZO</b><small>Consejo · ${esc(t.tema)}</small></div></header>
+   <p>${esc(t.texto)}</p>
+   <svg class="dib" viewBox="0 0 320 160" role="img" aria-label="${esc(t.tema)}"><rect width="320" height="160" rx="18" fill="${fondo(i)}"/>${DIBUJO[t.tema] || IDEA}</svg>
+   <div class="reac" data-tip="${esc(t.id)}">${barraReac(t)}</div></article>`;
+}
 function vComunidad() {
   const tips = COM.tips, prov = COM.prov;
   return `<div class="hello"><h2>Comunidad</h2><p>Tips para vender más en redes y proveedores revisados por PIKAZO. Los tips son anónimos. Encontrará más en la página principal.</p></div>
-   <div class="com">${tips === null ? '<p class="note">Cargando…</p>' : tips.length ? tips.map(t => `<div class="tipc"><small>${esc(t.tema)}</small><p>${esc(t.texto)}</p></div>`).join('') : '<p class="note">Pronto habrá tips aquí.</p>'}
+   <div class="com">${tips === null ? '<p class="note">Cargando…</p>' : tips.length ? `<div class="muro">${tips.map(postTip).join('')}</div>` : '<p class="note">Pronto habrá tips aquí.</p>'}
    <h3>Proveedores</h3>${prov === null ? '' : prov.length ? prov.map(p => `<div class="tipc"><b>${esc(p.n)}</b><p>${esc(p.q)}${p.d ? '<br><small>' + esc(p.d) + '</small>' : ''}${p.c ? '<br><small>' + esc(p.c) + '</small>' : ''}</p></div>`).join('') : '<p class="note">PIKAZO está buscando proveedores de botellas, envases y materia prima.</p>'}
    <h3>Comparta un tip</h3>${COM.enviado ? '<p class="note">Gracias. PIKAZO lo revisa y, si lo aprueba, sale sin su nombre.</p>' : `
    <label for="tip-tema">Tema</label><input id="tip-tema" maxlength="40" placeholder="Ej. Fotos de producto">
@@ -637,6 +665,14 @@ const ACC = {
   avisi: activarAvisos, avino() { cerrar(); render(); }, avisos() { ofrecerAvisos(true); },
   duenofin() { S.dueno = ''; S.duenoOk = false; S.err = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } render(); },
   tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); if (v === 'co') cargarComunidad(); if (v === 'pe') cargarPedidos(); },
+  async reac(v) {   // reacción a un consejo: se ve al instante y se guarda en el servidor
+    const [id, k] = String(v).split('|'), t = (COM.tips || []).find(x => x.id === id); if (!t || !t.id) return;
+    const antes = { r: Object.assign({}, t.r), mia: t.mia || '' }, quita = t.mia === k; t.r = t.r || {};
+    if (t.mia) t.r[t.mia] = Math.max(0, (t.r[t.mia] || 0) - 1); t.mia = quita ? '' : k; if (!quita) t.r[k] = (t.r[k] || 0) + 1;
+    const pinta = () => { const b = document.querySelector(`.reac[data-tip="${id}"]`); if (b) b.innerHTML = barraReac(t); }; pinta();
+    const r = await llamar('reaccionar', { tip: id, tipo: quita ? '' : k });
+    if (r && r.ok) { t.r = r.r; t.mia = r.mia; } else { t.r = antes.r; t.mia = antes.mia; if (r) say(r.error); } pinta();
+  },
   async mandartip() {
     const texto = ($('tip-txt') || {}).value || '', tema = ($('tip-tema') || {}).value || '';
     if (texto.trim().length < 15) return say('El tip es muy corto.');

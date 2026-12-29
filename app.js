@@ -248,6 +248,30 @@ async function cargarComunidad() {
   const [a, b] = await Promise.all([llamar('comunidad', {}), llamar('proveedores', {})]);
   COM.tips = a && Array.isArray(a.tips) ? a.tips : []; COM.prov = b && Array.isArray(b.proveedores) ? b.proveedores : []; if (S.tab === 'co') render();
 }
+/* ===== Talentos: los mismos del sitio de PIKAZO, también dentro del portal y de la app instalada ===== */
+const TALS = { lista: null, filtro: 'Todos' };
+async function cargarTalentos() {
+  if (TALS.lista) return;
+  const r = await llamar('talentos', {}); const L = r && Array.isArray(r.talentos) ? r.talentos : [];
+  TALS.lista = L.sort((a, b) => String(a.nombre).replace(/^Licda?\.\s*/, '').localeCompare(String(b.nombre).replace(/^Licda?\.\s*/, ''), 'es', { sensitivity: 'base' }));
+  if (S.tab === 'ta') render();
+}
+const fotoTal = u => /^https:\/\/lh3\.googleusercontent\.com\/d\/[-\w]+=s\d+$/.test(u || '') ? u : '';
+const catsTal = x => String(x.categoria || 'Otro').split(',').map(c => c.trim()).filter(Boolean);
+function vTalentos() {
+  const L = TALS.lista;
+  if (L === null) return '<div class="hello"><h2>Talentos</h2><p>Cargando…</p></div>';
+  const cats = ['Todos'].concat([...new Set([].concat(...L.map(catsTal)))].filter(c => c !== 'Otro').sort((a, b) => a.localeCompare(b, 'es')));
+  const V = L.filter(x => TALS.filtro === 'Todos' || catsTal(x).indexOf(TALS.filtro) >= 0);
+  const desde = x => { const p = (x.precios || []).map(y => Number(y.desde)).filter(n => n > 0); return p.length ? Math.min(...p) : 0; };
+  return `<div class="hello"><h2>Talentos</h2><p>Personas de confianza para su negocio o su evento. PIKAZO coordina todo: escríbanos y se lo dejamos listo.</p></div>
+   <div class="tals"><div class="tchips">${cats.map(c => `<button class="tchip ${c === TALS.filtro ? 'on' : ''}" data-tcat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+   ${V.length ? V.map((x, i) => `<article class="tal" style="--d:${Math.min(i, 6) * 60}ms">${fotoTal(x.foto) ? `<div class="tav" style="background-image:url('${fotoTal(x.foto)}')"></div>` : `<div class="tav ini">${esc(String(x.nombre).trim().charAt(0))}</div>`}
+     <div class="tin"><b>${esc(x.nombre)}</b><em>${esc(x.dedica)}</em>${String(x.insignias || '').split(',').map(y => y.trim()).filter(Boolean).slice(0, 3).map(y => `<span class="tins">${esc(y)}</span>`).join('')}
+     ${desde(x) ? `<small>Desde ${Q(desde(x))}</small>` : ''}
+     <div class="tacc"><a href="${WEB}talento.html?t=${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">Ver perfil</a><a href="${WA}${encodeURIComponent('Hola PIKAZO, me interesa contratar a ' + x.nombre + '.')}" target="_blank" rel="noopener noreferrer">Consultar con PIKAZO</a></div></div></article>`).join('') : '<p class="note">Pronto habrá más talentos aquí.</p>'}
+   <p class="note"><a href="${WEB}">Ir a la página principal de PIKAZO</a></p></div>`;
+}
 /* ===== Comunidad como un muro: cada consejo es una publicación de PIKAZO con su dibujo animado y reacciones ===== */
 const NV = '#201452', AM = '#FFD302', LI = '#ECEAF3';
 const DIBUJO = {   // un dibujo pequeño por tema; se mueve con CSS (clases .g*)
@@ -325,9 +349,9 @@ addEventListener('resize', ubicar);
 const WEB = '../', WA = 'https://wa.me/50230967362?text=';
 const MENU = [['servicios', 'Servicios'], ['talentos', 'Talentos'], ['planes', 'Planes'], ['promos', 'Promos'], ['trabajos', 'Trabajos'], ['grabar', 'Cómo grabar'], ['preguntas', 'Preguntas']];
 const vCab = () => { const app = instalada(); return `<div class="cab"><div class="in"><a href="${app ? './' : WEB}" aria-label="PIKAZO, ${app ? 'mi portafolio' : 'página principal'}"><img src="img/logo.svg" alt="PIKAZO · Publicidad Inteligente" width="49" height="46"></a>
-  ${app ? '' : `<nav id="menu" aria-label="Secciones">${MENU.map(([k, n]) => `<a href="${WEB}#${k}">${n}</a>`).join('')}<a class="mio" href="./" aria-current="page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/></svg>Mi portafolio</a></nav>`}
+  ${`<nav id="menu" aria-label="Secciones"><a href="${WEB}">Inicio</a>${MENU.map(([k, n]) => k === 'talentos' && S.logged ? `<a href="#" data-tab="ta">${n}</a>` : `<a href="${WEB}#${k}">${n}</a>`).join('')}<a class="mio" href="./" aria-current="page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/></svg>Mi portafolio</a></nav>`}
   <a class="cot" href="${WA}${encodeURIComponent('Hola Pikazo, quiero cotizar contenido para mi negocio')}" target="_blank" rel="noopener noreferrer">Cotizar</a>
-  ${app ? '' : '<button class="ham" type="button" data-ham aria-label="Menú" aria-controls="menu"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg></button>'}</div></div>
+  ${'<button class="ham" type="button" data-ham aria-label="Menú" aria-controls="menu"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg></button>'}</div></div>
   ${S.logged && CLIENT.nombre ? `<div class="ribbon"><span>Portafolio de ${CLIENT.nombre}</span><button class="ayuda" data-tour aria-label="Ver el recorrido">?</button></div>` : ''}`; };
 let CAB = '';
 const vPieWeb = () => `<footer class="pw"><div class="in"><img src="img/logo-negativo.svg" alt="PIKAZO · Publicidad Inteligente" width="88" height="84"><div>WhatsApp <a href="${WA}${encodeURIComponent('Hola Pikazo')}" target="_blank" rel="noopener noreferrer">3096-7362</a><br><a href="https://www.facebook.com/Pikazo.gt" target="_blank" rel="noopener noreferrer">facebook.com/Pikazo.gt</a><br>Chiquimula, Guatemala</div>
@@ -410,11 +434,12 @@ function fechaInicial() {   // la que eligió antes, si todavía sirve; si no, 2
   return /^\d{4}-\d{2}-\d{2}$/.test(g) && day(g) >= day(S.hoy) && day(g) <= day(S.hoy) + 120 ? g : addDays(S.hoy, 60);
 }
 function vMain() {
-  const T = [['ig', 'Instagram'], ['fb', 'Facebook'], ['tt', 'TikTok'], ['wa', 'WhatsApp'], ['pk', 'Packs'], ['ba', 'Mi baúl'], ['pe', 'Mis pedidos'], ['co', 'Comunidad']];
+  const T = [['ig', 'Instagram'], ['fb', 'Facebook'], ['tt', 'TikTok'], ['wa', 'WhatsApp'], ['pk', 'Packs'], ['ba', 'Mi baúl'], ['pe', 'Mis pedidos'], ['co', 'Comunidad'], ['ta', 'Talentos']];
   let body;
   if (S.tab === 'pk') body = vPacks();
   else if (S.tab === 'ba') body = vBaul();
   else if (S.tab === 'co') body = vComunidad();
+  else if (S.tab === 'ta') body = vTalentos();
   else if (S.tab === 'pe') body = vPedidos();
   else {
     const n = ofT(...VISTA[S.tab]).length, lp = loose(ofT(...VISTA[S.tab])), vp = vistaPrice(S.tab);
@@ -664,7 +689,8 @@ const ACC = {
   tfin() { S.paso = null; scrollTo(0, 0); render(); setTimeout(ofrecerAvisos, 600); },
   avisi: activarAvisos, avino() { cerrar(); render(); }, avisos() { ofrecerAvisos(true); },
   duenofin() { S.dueno = ''; S.duenoOk = false; S.err = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } render(); },
-  tab(v) { S.tab = v; scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); if (v === 'co') cargarComunidad(); if (v === 'pe') cargarPedidos(); },
+  tab(v) { S.tab = v; $('hdr').classList.remove('open'); scrollTo(0, 0); render(); if (v === 'ba') cargarCompras(); if (v === 'co') cargarComunidad(); if (v === 'ta') cargarTalentos(); if (v === 'pe') cargarPedidos(); },
+  tcat(v) { TALS.filtro = v; render(); },
   async reac(v) {   // reacción a un consejo: se ve al instante y se guarda en el servidor
     const [id, k] = String(v).split('|'), t = (COM.tips || []).find(x => x.id === id); if (!t || !t.id) return;
     const antes = { r: Object.assign({}, t.r), mia: t.mia || '' }, quita = t.mia === k; t.r = t.r || {};
@@ -707,6 +733,7 @@ const ACC = {
 };
 function toque(e) {
   const t = e.target.closest(Object.keys(ACC).map(k => `[data-${k}]`).join(',')); if (!t || t.disabled) return;
+  if (t.tagName === 'A' && t.getAttribute('href') === '#') e.preventDefault();
   const k = Object.keys(t.dataset).find(x => Object.prototype.hasOwnProperty.call(ACC, x)); ACC[k](t.dataset[k]);
 }
 document.addEventListener('click', toque);

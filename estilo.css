@@ -290,3 +290,13 @@ body.fuera{padding-bottom:0;background:var(--navy)}
 .dib .gpunto{animation:gPunto 1s ease-in-out infinite}@keyframes gPunto{50%{transform:translateY(-5px)}}
 .dib .gcheck{stroke-dasharray:1;stroke-dashoffset:1;animation:gCheck 2.6s ease infinite}@keyframes gCheck{0%,15%{stroke-dashoffset:1}50%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
 .dib .grayos{animation:gAura 1.8s ease-in-out infinite}
+
+/* Talentos dentro del portal */
+.tals{padding:0 16px 24px}.tchips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.tchip{font:600 13px Inter,sans-serif;padding:7px 13px;border-radius:999px;border:2px solid #201452;background:#fff;color:#201452;cursor:pointer}.tchip.on{background:#201452;color:#fff}
+.tal{display:flex;gap:12px;background:#fff;border-radius:16px;padding:12px;margin-top:10px;box-shadow:0 3px 14px rgba(15,27,61,.07);opacity:0;transform:translateY(12px);animation:postSube .45s ease forwards;animation-delay:var(--d,0ms)}
+.tav{flex:0 0 84px;height:84px;border-radius:50%;background:#201452 50% 12%/cover no-repeat}.tav.ini{display:grid;place-items:center;color:#FFD302;font:800 32px Inter,sans-serif}
+.tin{min-width:0;flex:1}.tin b{display:block;font-size:16px}.tin em{display:block;font-style:normal;color:var(--mut);font-size:13px;margin:2px 0 6px}
+.tins{display:inline-block;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:#FFF6C7;color:#201452;margin:0 4px 4px 0}
+.tin small{display:block;font-weight:700;color:#201452;margin:2px 0}
+.tacc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tacc a{font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;text-decoration:none;background:#201452;color:#fff}.tacc a+a{background:#FFD302;color:#201452}

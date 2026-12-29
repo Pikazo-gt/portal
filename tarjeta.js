@@ -51,7 +51,7 @@ function frente() {
    <span class="a pil" style="left:9mm;top:35mm;background:#201452;color:#fff;font-size:${tam(D.nombre, 9.6, 7.4, 26)}pt;padding:1.3mm 3.6mm;line-height:1.3">${esc(D.nombre)}</span>
    <div class="a t" style="left:9mm;top:45mm;font-size:27pt;line-height:1.1;white-space:nowrap">Así se verían<br><span class="mk" style="background:#D10073;color:#fff">sus redes</span></div>
    <div class="a" style="left:9mm;top:69mm;width:80mm;font:600 9.4pt/1.35 Inter,sans-serif">${lista ? lista + ', listos para ver.' : 'Todo listo para ver en su celular.'}</div>
-   ${p(1, 5, 91, -8)}${telefono(26, 79, 50, 104)}${p(4, 73.5, 105, 8)}
+   ${p(1, 5, 91, -8)}${telefono(26, 79, 50, 104)}${p(4, 70.5, 105, 8)}
   </div>`;
 }
 function reverso() {
